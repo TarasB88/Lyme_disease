@@ -44,7 +44,9 @@ npm run check
 npx wrangler deploy --dry-run
 ```
 
-The GitHub Actions workflow `.github/workflows/validate.yml` runs JavaScript syntax checks and a Wrangler dry-run on pushes and pull requests to `main`. It does **not** publish a Worker or modify Cloudflare resources.
+The GitHub Actions workflow `.github/workflows/validate.yml` runs JavaScript syntax checks, Node.js unit tests, and a Wrangler dry-run on pushes and pull requests to `main`. It does **not** publish a Worker or modify Cloudflare resources.
+
+Pure data-processing helpers are isolated in `public/data-utils.js` and covered by `node --test` in `test/data-utils.test.js`. Tests cover Ukrainian header matching, strict date parsing (including Google Sheets serial dates), duplicate headers, ISO-week boundaries, and CSV formula-injection protection.
 
 ## First deployment — operator-controlled
 
