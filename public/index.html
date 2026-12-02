@@ -1,8 +1,19 @@
 <!doctype html>
-<html lang="uk"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#123b35"><meta name="description" content="Регіональний епідеміологічний моніторинг хвороби Лайма — Тернопільський ОЦКПХ"><title>Хвороба Лайма | Тернопільський ОЦКПХ</title><link rel="stylesheet" href="/styles.css"></head>
+<html lang="uk">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#123b35">
+<meta name="description" content="Регіональний епідеміологічний моніторинг хвороби Лайма — Тернопільський ОЦКПХ">
+<title>Хвороба Лайма | Тернопільський ОЦКПХ</title><link rel="stylesheet" href="/styles.css">
+</head>
 <body>
-<header class="topbar"><div class="brand"><div class="brand-mark">ЦКПХ</div><div><div class="eyebrow">ТЕРНОПІЛЬСЬКИЙ ОБЛАСНИЙ ЦЕНТР</div><h1>Хвороба Лайма</h1><p>Регіональний епідеміологічний моніторинг</p></div></div><div class="header-actions"><span class="status"><i></i><span id="connection-status">Перевірка з’єднання</span></span><button id="language-toggle" class="language">УКР / ENG</button></div></header>
-<main class="container"><section class="intro"><div><div class="eyebrow green">ЕПІДЕМІОЛОГІЧНИЙ НАГЛЯД</div><h2>Моніторинг хвороби Лайма у Тернопільській області</h2><p>Єдиний огляд зареєстрованих випадків, індикаторних обстежень та звернень щодо присмоктування кліщів.</p></div><div class="updated"><span id="updated-label">ОСТАННЯ ПЕРЕВІРКА</span><strong id="updated-at">—</strong></div></section>
+<header class="topbar"><div class="brand"><div class="brand-mark">ЦКПХ</div><div><div class="eyebrow">ТЕРНОПІЛЬСЬКИЙ ОБЛАСНИЙ ЦЕНТР</div><h1>Хвороба Лайма</h1><p>Регіональний епідеміологічний моніторинг</p></div></div>
+<div class="header-actions"><span class="status"><i></i><span id="connection-status">Перевірка з’єднання</span></span><button id="refresh" class="icon-button" title="Оновити дані">↻</button><button id="fullscreen" class="icon-button" title="На весь екран">⛶</button><button id="language-toggle" class="language">УКР / ENG</button></div></header>
+<main class="container">
+<section class="intro"><div><div class="eyebrow green">ЕПІДЕМІОЛОГІЧНИЙ НАГЛЯД</div><h2 id="intro-title">Моніторинг хвороби Лайма у Тернопільській області</h2><p id="intro-desc">Аналітичний огляд зареєстрованих випадків, індикаторних обстежень та звернень щодо присмоктування кліщів.</p></div><div class="updated"><span id="updated-label">ОСТАННЯ СИНХРОНІЗАЦІЯ</span><strong id="updated-at">—</strong></div></section>
 <nav class="tabs" aria-label="Розділи моніторингу"><button class="tab active" data-tab="cases">Випадки хвороби Лайма</button><button class="tab" data-tab="indicators">Індикаторні обстеження</button><button class="tab" data-tab="ticks">Присмоктування кліщів</button></nav>
-<section class="panel"><div class="panel-heading"><div><div class="eyebrow">АНАЛІТИЧНИЙ РОЗДІЛ</div><h3 id="section-title">Випадки хвороби Лайма</h3></div><span class="source-label">Джерело: Google Sheets</span></div><div id="data-content" class="data-content" aria-live="polite"><div class="data-message">Завантаження…</div></div></section>
-<footer><span>ДУ «Тернопільський обласний центр контролю та профілактики хвороб МОЗ України»</span><span>Епідеміологічний моніторинг · <span id="year"></span></span></footer></main><script type="module" src="/app.js"></script></body></html>
+<div id="dashboard">
+<aside class="filters"><div class="filter-head"><h3 id="filters-title">ФІЛЬТРИ</h3><button id="reset-filters" class="text-button">Скинути</button></div><div id="filter-controls"><p class="muted">Фільтри з’являться після завантаження структури таблиці.</p></div><div id="filter-count" class="filter-count"></div></aside>
+<section class="main-area"><div class="section-head"><div><div class="eyebrow">АНАЛІТИЧНИЙ РОЗДІЛ</div><h3 id="section-title">Випадки хвороби Лайма</h3></div><div class="section-tools"><span class="source-label">Google Sheets · приватне джерело</span><button id="export" class="action-button" disabled>Експорт агрегатів ↓</button></div></div>
+<div id="data-content" aria-live="polite"><div class="data-message">Завантаження…</div></div></section></div>
+<footer><span>ДУ «Тернопільський обласний центр контролю та профілактики хвороб МОЗ України»</span><span>Епідеміологічний моніторинг · <span id="year"></span></span></footer>
+</main><script type="module" src="/app.js"></script></body></html>
