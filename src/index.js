@@ -18,6 +18,7 @@ async function accessOK(request, env) {
     h = JSON.parse(atob(p[0].replace(/-/g,"+").replace(/_/g,"/")));
     c = JSON.parse(atob(p[1].replace(/-/g,"+").replace(/_/g,"/")));
   } catch { return false; }
+  if (h.alg !== "RS256") return false;
   const iss = "https://" + domain, now = Math.floor(Date.now()/1000);
   if (c.iss !== iss || !Array.isArray(c.aud) || !c.aud.includes(aud) || !c.exp || c.exp < now || (c.nbf && c.nbf > now)) return false;
   const cr = await fetch(iss + "/cdn-cgi/access/certs");
@@ -62,6 +63,7 @@ export default {
  async fetch(request,env) {
   const url = new URL(request.url);
   if(url.pathname === "/api/health") return reply({status:"ok",service:"lyme-disease-dashboard-api"});
+  if(url.pathname.startsWith("/api/") && url.pathname !== "/api/data") return reply({error:"NOT_FOUND"},404);
   if(url.pathname.startsWith("/api/")) {
    try { if(!await accessOK(request,env)) return reply({error:"UNAUTHORIZED"},401); }
    catch(e) {
