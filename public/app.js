@@ -17,7 +17,7 @@ if(recordCount===0){const p=document.createElement("p");p.className="muted empty
 setText("#updated-at",new Date().toLocaleString(lang==="uk"?"uk-UA":"en-GB"));setText("#updated-label",copy[lang].updated);
 }
 async function loadData(force=false){if(cache[tab]&&!force){showData(cache[tab]);return;}showMessage("loading",copy[lang].loading);try{const response=await fetch("/api/data?sheet="+encodeURIComponent(tab),{credentials:"same-origin",cache:"no-store"});let body={};try{body=await response.json();}catch{}
-if(!response.ok){if(response.status===401)throw new Error(copy[lang].unauthorized);if(response.status===503)throw new Error(copy[lang].notConfigured);throw new Error(body.message||body.error||copy[lang].error);}
+if(!response.headers.get("content-type")?.includes("application/json"))throw new Error(copy[lang].unauthorized);if(!response.ok){if(response.status===401)throw new Error(copy[lang].unauthorized);if(response.status===503)throw new Error(copy[lang].notConfigured);throw new Error(body.message||body.error||copy[lang].error);}
 cache[tab]=body;showData(body);
 }catch(error){showMessage("error",error.message||copy[lang].error);const button=document.createElement("button");button.className="retry";button.textContent=copy[lang].retry;button.addEventListener("click",()=>loadData(true));$("#data-content").append(button);}}
 document.querySelectorAll(".tab").forEach(b=>b.addEventListener("click",()=>{tab=b.dataset.tab;render();loadData();}));
