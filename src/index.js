@@ -62,7 +62,7 @@ async function readSheet(env, sheet) {
 export default {
  async fetch(request,env) {
   const url = new URL(request.url);
-  if(url.pathname === "/api/health") return reply({status:"ok",service:"lyme-disease-dashboard-api"});
+  if(url.pathname === "/api/health") return reply({status:"ok",service:"lyme-disease-dashboard-api",configuration:{access:Boolean(env.CF_ACCESS_TEAM_DOMAIN&&env.CF_ACCESS_AUD),google:Boolean(env.GOOGLE_SERVICE_ACCOUNT_EMAIL&&env.GOOGLE_PRIVATE_KEY&&env.GOOGLE_SHEET_ID),ranges:Boolean(env.SHEET_CASES_RANGE&&env.SHEET_INDICATORS_RANGE&&env.SHEET_TICKS_RANGE)}});
   if(url.pathname.startsWith("/api/") && url.pathname !== "/api/data") return reply({error:"NOT_FOUND"},404);
   if(url.pathname.startsWith("/api/")) {
    try { if(!await accessOK(request,env)) return reply({error:"UNAUTHORIZED"},401); }
