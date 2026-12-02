@@ -1,0 +1,9 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {norm,pick,validDate,parseDate,rowsFor,isoWeekKey,csvCell} from "../public/data-utils.js";
+test("normalizes Ukrainian headers and matches fields",()=>{assert.equal(norm("Населений пункт"),"населеныйпункт");assert.equal(pick(["Назва громади","Дата реєстрації"],[/дата/]),1)});
+test("validates dates without JavaScript rollover",()=>{assert.equal(validDate(2026,2,29),null);assert.equal(validDate(2024,2,29).toISOString().slice(0,10),"2024-02-29")});
+test("parses supported spreadsheet date formats",()=>{assert.equal(parseDate(46023).toISOString().slice(0,10),"2026-01-01");assert.equal(parseDate("2026-12-02").toISOString().slice(0,10),"2026-12-02");assert.equal(parseDate("2026-12-02T23:30:00Z").toISOString().slice(0,10),"2026-12-02");assert.equal(parseDate("02.12.2026").toISOString().slice(0,10),"2026-12-02");assert.equal(parseDate("31.02.2026"),null);assert.equal(parseDate("not a date"),null)});
+test("preserves duplicate headers and ignores empty rows",()=>{const r=rowsFor({values:[["Дата","Дата","Територія"],["2026-01-01","2026-01-02","Тернопіль"],["","",""],["2026-01-03"]]});assert.deepEqual(r.headers,["Дата","Дата (2)","Територія"]);assert.equal(r.rows.length,2);assert.equal(r.rows[1]["Територія"],"")});
+test("calculates ISO week across year boundaries",()=>{assert.deepEqual(isoWeekKey("2021-01-01"),{year:2020,week:53,key:"2020 · W53"});assert.deepEqual(isoWeekKey("2021-01-04"),{year:2021,week:1,key:"2021 · W01"});assert.equal(isoWeekKey("invalid"),null)});
+test("protects CSV cells against spreadsheet formulas",()=>{assert.equal(csvCell("=1+1"),"\"\x27=1+1\"");assert.equal(csvCell("  @SUM(A1)"),"\"\x27  @SUM(A1)\"");assert.equal(csvCell("normal;value"),"\"normal;value\"");assert.equal(csvCell('say "hello"'),'"say ""hello"""' )});
