@@ -67,3 +67,15 @@ Deployment is intentionally manual. Before the first production deploy:
 8. Verify `/api/health`, sign in through Cloudflare Access, and test all three data tabs with non-identifiable or approved data.
 
 No production deployment is triggered by GitHub Actions. A successful CI run is not evidence that Cloudflare is configured or that the dashboard is live.
+## Epidemiological interpretation and safeguards
+
+- The three tabs are analyzed independently: case registry, indicator surveys, and tick-attachment reports.
+- A row count in the case registry is a count of source records; it is not automatically a count of confirmed cases. Classification-specific indicators require a verified classification field.
+- Indicator-survey record counts are not interpreted as positivity or prevalence unless the actual result field and its categories have been validated against the workbook.
+- Tick-attachment reports are treated as reports/encounters, not as counts of infected ticks or estimates of Lyme disease risk.
+- Date filters are derived as year and month from valid source dates. The tick-report trend is grouped by ISO week; other tabs use calendar month.
+- Age and sex distributions appear only when corresponding columns are identified in the source data. They are aggregated; individual rows are never rendered.
+- Missing dates and geographic values are surfaced in a data-completeness strip. Unspecified geography is retained as a separate aggregate category rather than silently discarded.
+- CSV export contains geographic aggregates only and includes a spreadsheet-formula injection guard. It does not export source-level patient records.
+
+The automatic column matching is provisional until the workbook is reviewed. Confirm field mappings, worksheet ranges, date semantics, and geographic nomenclature against the actual source workbook before operational use.
