@@ -3,7 +3,7 @@ import { residenceType, type CaseRecord } from "./cases";
 function normalizedHeader(value: string): string {
   return value.toLocaleLowerCase("uk")
     .normalize("NFD")
-    .replace(/\p{Diacritic}/gu, "")
+    .replace(/\\p{Diacritic}/gu, "")
     .replace(/[’'"]/g, "")
     .replace(/[^a-zа-яіїєґ0-9]+/gu, " ")
     .trim();
@@ -22,26 +22,56 @@ function field(row: Record<string, unknown>, aliases: string[]): unknown {
   return undefined;
 }
 
+function validIsoDate(candidate: string): string | null {
+  const match = candidate.match(/^(\\d{4})-(\\d{1,2})-(\\d{1,2})$/);
+  if (!match) return null;
+  const year = Number(match[1]), month = Number(match[2]), day = Number(match[3]);
+  const d = new Date(Date.UTC(year, month - 1, day));
+  return d.getUTCFullYear() === year && d.getUTCMonth() === month - 1 && d.getUTCDate() === day
+    ? `${year}-${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}`
+    : null;
+}
+
+/** Accept Google Sheets CSV dates in ISO, Ukrainian, slash and timestamp formats. */
+export function parseCaseDate(value: unknown): string | null {
+  if (value instanceof Date && !Number.isNaN(value.getTime())) {
+    return validIsoDate(`${value.getFullYear()}-${value.getMonth() + 1}-${value.getDate()}`);
+  }
+  if (typeof value === "number" && Number.isFinite(value)) {
+    // Google Sheets / Excel serial date (days since 1899-12-30).
+    if (value > 20000 && value < 80000) {
+      const d = new Date(Date.UTC(1899, 11, 30) + Math.floor(value) * 86400000);
+      return validIsoDate(`${d.getUTCFullYear()}-${d.getUTCMonth() + 1}-${d.getUTCDate()}`);
+    }
+    return null;
+  }
+  if (typeof value !== "string") return null;
+  const raw = value.trim();
+  if (!raw) return null;
+
+  const isoPrefix = raw.match(/^(\\d{4}-\\d{1,2}-\\d{1,2})(?:[T ]|$)/);
+  if (isoPrefix) return validIsoDate(isoPrefix[1]);
+
+  const local = raw.match(/^(\\d{1,2})[.\\/-](\\d{1,2})[.\\/-](\\d{4})$/);
+  if (local) return validIsoDate(`${local[3]}-${local[2]}-${local[1]}`);
+
+  const us = raw.match(/^(\\d{1,2})[\\/](\\d{1,2})[\\/](\\d{4})$/);
+  if (us) return validIsoDate(`${us[3]}-${us[1]}-${us[2]}`);
+
+  // Numeric serials may be exported as text by Google Sheets.
+  if (/^\\d{5}(?:\\.\\d+)?$/.test(raw)) return parseCaseDate(Number(raw));
+  return null;
+}
+
 /** Only called on the server: return an allowlisted, aggregate-safe record. */
 export function finalDiagnosisCase(row: Record<string, unknown>): CaseRecord | null {
   const diagnosis = String(field(row, ["Остаточний діагноз"]) ?? "").trim();
   if (diagnosis.toLocaleLowerCase("uk") !== "хвороба лайма") return null;
-  const rawDate = field(row, ["Дата остаточного діагнозу"]);
-  let date: string | null = null;
-  if (rawDate instanceof Date && !Number.isNaN(rawDate.getTime())) {
-    date = `${rawDate.getFullYear()}-${String(rawDate.getMonth() + 1).padStart(2, "0")}-${String(rawDate.getDate()).padStart(2, "0")}`;
-  } else if (typeof rawDate === "string") {
-    const iso = rawDate.trim().match(/^(\d{4})-(\d{2})-(\d{2})$/);
-    const local = rawDate.trim().match(/^(\d{2})\.(\d{2})\.(\d{4})$/);
-    const candidate = iso ? rawDate.trim() : local ? `${local[3]}-${local[2]}-${local[1]}` : null;
-    if (candidate) {
-      const parsed = new Date(`${candidate}T00:00:00Z`);
-      if (!Number.isNaN(parsed.getTime()) && parsed.toISOString().slice(0, 10) === candidate) date = candidate;
-    }
-  }
+  const rawDate = field(row, ["Дата остаточного діагнозу", "Дата остаточного встановлення діагнозу"]);
+  const date = parseCaseDate(rawDate);
   const str = (value: unknown) => value == null || value === "" ? null : String(value).trim();
   const rawAge = field(row, ["Вік"]);
-  const age = rawAge == null || rawAge === "" ? null : Number(rawAge);
+  const age = rawAge == null || rawAge === "" ? null : Number(String(rawAge).replace(",", "."));
   return {
     date, diagnosis,
     age: age != null && Number.isFinite(age) && age >= 0 ? age : null,
@@ -51,7 +81,6 @@ export function finalDiagnosisCase(row: Record<string, unknown>): CaseRecord | n
     residenceType: residenceType(field(row, ["Населений пункт"])),
   };
 }
-
 
 /** Resolve spreadsheet columns once, then transform each CSV row into aggregate-safe fields. */
 export function createFinalDiagnosisCaseParser(headers: string[]) {
@@ -70,7 +99,7 @@ export function createFinalDiagnosisCaseParser(headers: string[]) {
 
   const columns = [
     ["Остаточний діагноз", column(["Остаточний діагноз"])],
-    ["Дата остаточного діагнозу", column(["Дата остаточного діагнозу"])],
+    ["Дата остаточного діагнозу", column(["Дата остаточного діагнозу", "Дата остаточного встановлення діагнозу"])],
     ["Вік", column(["Вік"])],
     ["Район", column(["Район", "Назва району"])],
     ["ОТГ", column(["ОТГ", "ТГ", "Територіальна громада", "Назва громади", "Громада"])],
@@ -78,15 +107,11 @@ export function createFinalDiagnosisCaseParser(headers: string[]) {
     ["Населений пункт", column(["Населений пункт"])],
   ] as const;
 
-  if (columns[0][1] < 0) {
-    throw new Error("CSV source does not contain the «Остаточний діагноз» column");
-  }
+  if (columns[0][1] < 0) throw new Error("CSV source does not contain the «Остаточний діагноз» column");
 
   return (values: string[]): CaseRecord | null => {
     const row: Record<string, unknown> = {};
-    for (const [key, index] of columns) {
-      if (index >= 0) row[key] = values[index] ?? null;
-    }
+    for (const [key, index] of columns) if (index >= 0) row[key] = values[index] ?? null;
     return finalDiagnosisCase(row);
   };
 }
