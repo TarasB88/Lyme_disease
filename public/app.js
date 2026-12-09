@@ -80,6 +80,17 @@ function seasonalForecast(rows,horizon=6){
  return out;
 }
 function linearProjection(rows,field,target,window){const points=rows.filter(r=>r[field]!=null&&Number.isFinite(r[field])).sort((a,b)=>a.year-b.year).slice(-window);if(points.length<(window===15?5:3))return null;const slope=regressionSlope(points.map(r=>r[field]),points.map(r=>r.year));if(slope==null)return null;const mx=points.reduce((a,r)=>a+r.year,0)/points.length,my=points.reduce((a,r)=>a+r[field],0)/points.length;const value=Math.max(0,my+slope*(target-mx));return field.toLowerCase().includes("cases")?Math.round(value):value;}
+function renderIncidenceTrend(data){
+ const usable=(field)=>data.filter(r=>r[field]!=null&&Number.isFinite(r[field])).sort((a,b)=>a.year-b.year);
+ const change=(first,last)=>{if(first==null||last==null)return"недостатньо даних";if(first===0)return"базове значення дорівнює нулю";if(last===first)return"без змін";return last>first?`збільшення у ${fmt(last/first)} раза`:`зменшення у ${fmt(first/last)} раза`;};
+ const lines=[];
+ for(const [field,label] of [["oblastCases","Кількість випадків у Тернопільській області"],["ukraineCases","Кількість випадків в Україні"],["oblastRate","Захворюваність в області на 100 тис."],["ukraineRate","Захворюваність в Україні на 100 тис."],["tickCount","Досліджено кліщів"]]){
+  const rows=usable(field);if(rows.length>1)lines.push(`<p><b>${label} (${rows[0].year}–${rows.at(-1).year}):</b> ${change(rows[0][field],rows.at(-1)[field])} (${fmt(rows[0][field])} → ${fmt(rows.at(-1)[field])}).</p>`);
+ }
+ const shares=usable("infectedTicksPct");if(shares.length>1){const diff=shares.at(-1).infectedTicksPct-shares[0].infectedTicksPct;lines.push(`<p><b>Частка інфікованих кліщів (${shares[0].year}–${shares.at(-1).year}):</b> ${diff>0?"збільшення":diff<0?"зменшення":"без змін"} на ${fmt(Math.abs(diff))} відсоткового пункта (${fmt(shares[0].infectedTicksPct)}% → ${fmt(shares.at(-1).infectedTicksPct)}%).</p>`);}
+ const latest=data.at(-1);if(latest?.oblastRate!=null&&latest?.ukraineRate!=null&&latest.ukraineRate!==0){const ratio=latest.oblastRate/latest.ukraineRate,diff=latest.oblastRate-latest.ukraineRate;lines.push(`<p><b>Порівняння з Україною у ${latest.year} році:</b> обласний показник ${ratio>=1?"у "+fmt(ratio)+" раза вищий":"становить "+fmt(ratio*100)+"% від загальноукраїнського"}; абсолютна різниця — ${diff>0?"+":""}${fmt(diff)} на 100 тис. населення.</p>`);}
+ $("#incidence-trends").innerHTML=lines.length?lines.join(""):'<p>Недостатньо річних значень для оцінки довгострокової динаміки.</p>';
+}
 function renderIncidenceForecast(all,window){
  const valid=all.filter(r=>[r.ukraineCases,r.ukraineRate,r.oblastCases,r.oblastRate].some(v=>v!=null)).sort((a,b)=>a.year-b.year),base=valid.at(-1)?.year;
  if(!base){$("#incidence-forecast-table").innerHTML='<p class="muted">Немає даних для розрахунку проєкції.</p>';return;}
@@ -120,11 +131,13 @@ function renderIncidence(){
  const last=rows.at(-1),years=rows.map(r=>r.year);
  $("#data-content").innerHTML=`<div class="page-head"><div><h3>${tabs.incidence}</h3><p>Річна динаміка захворюваності в Україні та Тернопільській області, а також кількості досліджених кліщів і частки інфікованих.</p></div><span class="pill">Річні показники</span></div>
  <div class="kpi-grid">${kpi("Випадки в області · останній рік",last?.oblastCases)}${kpi("Показник в області на 100 тис.",last?.oblastRate)}${kpi("Випадки в Україні · останній рік",last?.ukraineCases)}${kpi("Досліджено кліщів · останній рік",last?.tickCount)}</div>
+ <section class="chart-card"><h4 class="chart-title">Довгострокова динаміка</h4><div id="incidence-trends" class="brief-content"></div></section>
  <section class="chart-card"><div class="forecast-heading"><div><h4 class="chart-title">Лінійна проєкція на 3 роки</h4><p class="chart-subtitle">Окрема екстраполяція кількості випадків і показника на 100 тис. населення; не є офіційним прогнозом.</p></div><select id="forecast-window" aria-label="Період для тренду"><option value="5">Останні 5 років</option><option value="15">Останні 15 років</option></select></div><div id="incidence-forecast-table"></div></section>
  <div class="charts-grid">${card("Зареєстровані випадки: Україна та область","inc-cases")}${card("Захворюваність на 100 тис. населення","inc-rate")}${card("Кількість досліджених кліщів","inc-ticks")}${card("Частка інфікованих кліщів, %","inc-infected")}</div>
  <h4 class="table-title">Річні значення джерела</h4>${table(["Рік","Україна: випадки","Україна: на 100 тис.","Область: випадки","Область: на 100 тис.","Досліджено кліщів","Інфіковані, %"],rows.map(r=>[r.year,fmt(r.ukraineCases),fmt(r.ukraineRate),fmt(r.oblastCases),fmt(r.oblastRate),fmt(r.tickCount),fmt(r.infectedTicksPct)]))}
  <p class="note">Річні значення відображаються без перерахунку вихідних показників. Відсоткова зміна чисельності досліджених кліщів і частки інфікованих кліщів — різні метрики; частку не слід ототожнювати з абсолютною кількістю.</p>`;
  destroyCharts();
+ renderIncidenceTrend(state.data.incidence||[]);
  renderIncidenceForecast(state.data.incidence||[],5);
  $("#forecast-window")?.addEventListener("change",e=>renderIncidenceForecast(state.data.incidence||[],Number(e.target.value)));
  chart("inc-cases","line",years,[{label:"Україна",data:rows.map(r=>r.ukraineCases),borderColor:"#477b9b"},{label:"Тернопільська область",data:rows.map(r=>r.oblastCases),borderColor:"#3c8a68"}]);
