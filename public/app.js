@@ -66,7 +66,7 @@ function renderCases(){
  const all=state.data.cases||[],rows=currentCases(),dated=rows.filter(r=>r.date),communities=[...new Set(rows.map(r=>r.community).filter(Boolean))];
  const months=new Map();dated.forEach(r=>{const m=monthOf(r.date);months.set(m,(months.get(m)||0)+1);});
  const byCommunity=new Map();rows.forEach(r=>{const k=r.community||"Не визначено";byCommunity.set(k,(byCommunity.get(k)||0)+1);});
- const ages={"0–17":0,"18–29":0,"30–44":0,"45–59":0,"60+":0,"Не вказано":0};rows.forEach(r=>{const a=Number(r.age);const k=!Number.isFinite(a)?"Не вказано":a<18?"0–17":a<30?"18–29":a<45?"30–44":a<60?"45–59":"60+";ages[k]++;});
+ const ages={"0–17":0,"18–39":0,"40–59":0,"60+":0,"Не вказано":0};rows.forEach(r=>{const a=Number(r.age);const k=!Number.isFinite(a)?"Не вказано":a<18?"0–17":a<40?"18–39":a<60?"40–59":"60+";ages[k]++;});
  const lab=rows.filter(r=>r.labResult).length;
  $("#data-content").innerHTML=`<div class="page-head"><div><h3>${tabs.cases}</h3><p>Випадки з остаточним діагнозом «Хвороба Лайма». Відображаються лише знеособлені поля, придатні для агрегованого епідеміологічного аналізу.</p></div><span class="pill">Агреговані дані</span></div>
  <div class="kpi-grid">${kpi("Записів у вибірці",rows.length)}${kpi("Із визначеною датою",dated.length)}${kpi("Територіальних громад",communities.length)}${kpi("Із лабораторним результатом",lab)}</div>
@@ -109,14 +109,14 @@ function renderIncidence(){
 function renderIndicators(){
  const all=state.data.indicators||[],rows=all.filter(r=>(!state.year||String(r.year)===state.year));
  const groups=[...new Set(rows.map(r=>r.group))];
- const selected=groups.slice(0,8);
+ const selected=groups;
  $("#data-content").innerHTML=`<div class="page-head"><div><h3>${tabs.indicators}</h3><p>Структура, річна динаміка та абсолютні значення індикаторних показників із вихідного аркуша «Індикаторні».</p></div><span class="pill">${groups.length} груп показників</span></div>
  <div class="kpi-grid">${kpi("Рядків показників",rows.length)}${kpi("Груп показників",groups.length)}${kpi("Років у вибірці",new Set(rows.map(r=>r.year)).size)}${kpi("Унікальних показників",new Set(rows.map(r=>r.name)).size)}</div>
  <div class="charts-grid">${selected.map((g,i)=>card(esc(g),"indicator-"+i)).join("")}</div>
  <h4 class="table-title">Деталізація індикаторних показників</h4>${table(["Група","Показник","Рік","Кількість","Значення у джерелі","Одиниця"],rows.map(r=>[esc(r.group),esc(r.name),r.year,fmt(r.count),fmt(r.reportedValue),esc(r.unit)]))}
  <p class="note">Відсотки наведено без перерахунку з таблиці. Кожна група може мати власний знаменник; частки різних груп не порівнюються між собою. Показник на 100 тис. населення не є відсотком.</p>`;
  destroyCharts();
- selected.forEach((g,i)=>{const vals=rows.filter(r=>r.group===g);const years=[...new Set(vals.map(r=>r.year))].sort();const names=[...new Set(vals.map(r=>r.name))].slice(0,5);chart("indicator-"+i,"line",years,names.map((n,j)=>({label:n,data:years.map(y=>vals.find(r=>r.year===y&&r.name===n)?.count??null),borderColor:["#368467","#477b9b","#c27b4f","#8d78a8","#a4a34c"][j%5]})));});
+ selected.forEach((g,i)=>{const vals=rows.filter(r=>r.group===g);const years=[...new Set(vals.map(r=>r.year))].sort();const names=[...new Set(vals.map(r=>r.name))];chart("indicator-"+i,"line",years,names.map((n,j)=>({label:n,data:years.map(y=>vals.find(r=>r.year===y&&r.name===n)?.count??null),borderColor:["#368467","#477b9b","#c27b4f","#8d78a8","#a4a34c"][j%5]})));});
 }
 function renderActivity(){
  const data=state.data.ticks||{activity:[]},bio=state.data.biotopes||[],activity=data.activity||[],mapped=bio.filter(r=>r.latitude!=null&&r.longitude!=null);
@@ -158,7 +158,7 @@ function renderBites(){
  chart("bites-years","bar",totals.filter(r=>!state.year||String(r.year)===state.year).map(r=>r.year),[{label:"Звернення",data:totals.filter(r=>!state.year||String(r.year)===state.year).map(r=>r.total),backgroundColor:"#4d9476"}],{plugins:{legend:{display:false}}});
  chart("bites-months","bar",["Січ","Лют","Бер","Кві","Тра","Чер","Лип","Сер","Вер","Жов","Лис","Гру"],[{label:"Звернення",data:byMonth,backgroundColor:"#6b9d86"}],{plugins:{legend:{display:false}}});
 }
-function render(){state.charts.forEach(c=>c.destroy());state.charts=[];if(state.tab==="cases")renderCases();if(state.tab==="incidence")renderIncidence();if(state.tab==="indicators")renderIndicators();if(state.tab==="activity")renderActivity();if(state.tab==="bites")renderBites();}
+function render(){state.charts.forEach(c=>c.destroy());state.charts=[];$("#community-filter-wrap").hidden=state.tab!=="cases";if(state.tab==="cases")renderCases();if(state.tab==="incidence")renderIncidence();if(state.tab==="indicators")renderIndicators();if(state.tab==="activity")renderActivity();if(state.tab==="bites")renderBites();}
 function setFilters(){
  const years=new Set(),communities=new Set();
  (state.data.cases||[]).forEach(r=>{if(r.date)years.add(yearOf(r.date));if(r.community)communities.add(r.community);});
