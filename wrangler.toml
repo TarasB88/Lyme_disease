@@ -1,9 +1,10 @@
 name = "lyme-disease-dashboard"
-main = "src/index.js"
-compatibility_date = "2026-12-02"
+main = ".output/server/index.mjs"
+compatibility_date = "2026-12-09"
 compatibility_flags = ["nodejs_compat"]
+workers_dev = true
 
 [assets]
-directory = "./public"
+directory = ".output/public"
 binding = "ASSETS"
-run_worker_first = ["/api/*"]
+run_worker_first = ["/*"]

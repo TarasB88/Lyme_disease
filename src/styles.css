@@ -1,0 +1,287 @@
+/*
+ * Tailwind v4 entry: config lives here, with no tailwind.config.js or PostCSS plugin.
+ * - Keep every @import in this top block, above @theme and the rest of the file. Install an
+ *   npm package before @importing its CSS. Never @import a remote URL (web fonts, CDN CSS): the
+ *   build resolves @import from the filesystem. Load those with a <link> in the head() of
+ *   src/routes/__root.tsx and name the family in a --font-* token in @theme inline below.
+ */
+@import "tailwindcss" source(none);
+@source "../src";
+@import "tw-animate-css";
+@import "leaflet/dist/leaflet.css";
+
+@custom-variant dark (&:is(.dark *));
+
+/*
+ * Design system definition.
+ *
+ * The design lives in this file: oklch color tokens on the shadcn variables
+ * (--background, --foreground, --primary, --secondary, --muted, --accent, ...) plus
+ * new tokens as needed, font tokens, and custom styles and animations.
+ *
+ * The @theme inline block maps CSS custom properties to Tailwind utility
+ * classes (e.g. --color-primary -> bg-primary, text-primary).
+ *
+ * The :root and .dark blocks define the actual color values using oklch.
+ * All colors MUST use oklch format.
+ *
+ * To add a new semantic color:
+ * 1. Add the variable to :root (light value) and .dark (dark value)
+ * 2. Register it in @theme inline as --color-<name>: var(--<name>)
+ */
+
+@theme inline {
+  --font-sans: "IBM Plex Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-display: "Manrope", ui-sans-serif, sans-serif;
+  --color-header: var(--header);
+  --color-header-foreground: var(--header-foreground);
+  --font-mono: "IBM Plex Mono", ui-monospace, monospace;
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+  --radius-2xl: calc(var(--radius) + 8px);
+  --radius-3xl: calc(var(--radius) + 12px);
+  --radius-4xl: calc(var(--radius) + 16px);
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-ring-offset-background: var(--background);
+  --color-chart-1: var(--chart-1);
+  --color-chart-2: var(--chart-2);
+  --color-chart-3: var(--chart-3);
+  --color-chart-4: var(--chart-4);
+  --color-chart-5: var(--chart-5);
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-ring: var(--sidebar-ring);
+}
+
+:root {
+  --radius: 0.5rem;
+  --header: oklch(0.29 0.12 264);
+  --header-foreground: oklch(0.99 0 0);
+  --background: oklch(0.975 0.009 250);
+  --foreground: oklch(0.27 0.07 260);
+  --card: oklch(1 0 0);
+  --card-foreground: var(--foreground);
+  --popover: var(--card);
+  --popover-foreground: var(--foreground);
+  --primary: oklch(0.34 0.12 264);
+  --primary-foreground: oklch(0.99 0 0);
+  --secondary: oklch(0.94 0.02 250);
+  --secondary-foreground: var(--primary);
+  --muted: oklch(0.96 0.01 250);
+  --muted-foreground: oklch(0.53 0.035 255);
+  --accent: oklch(0.94 0.025 250);
+  --accent-foreground: var(--primary);
+  --destructive: oklch(0.6 0.22 27);
+  --destructive-foreground: var(--primary-foreground);
+  --border: oklch(0.9 0.018 250);
+  --input: var(--border);
+  --ring: var(--primary);
+  --chart-1: oklch(0.6 0.22 27);
+  --chart-2: oklch(0.53 0.16 150);
+  --chart-3: oklch(0.7 0.19 53);
+  --chart-4: oklch(0.57 0.2 260);
+  --chart-5: oklch(0.55 0.16 300);
+  --sidebar: var(--card);
+  --sidebar-foreground: var(--foreground);
+  --sidebar-primary: var(--primary);
+  --sidebar-primary-foreground: var(--primary-foreground);
+  --sidebar-accent: var(--secondary);
+  --sidebar-accent-foreground: var(--primary);
+  --sidebar-border: var(--border);
+  --sidebar-ring: var(--ring);
+  --choro-0: oklch(0.95 0.01 250);
+  --choro-1: oklch(0.9 0.07 85);
+  --choro-2: oklch(0.8 0.13 65);
+  --choro-3: oklch(0.68 0.17 45);
+  --choro-4: oklch(0.55 0.18 30);
+  --choro-5: oklch(0.42 0.15 25);
+}
+
+.dark {
+  color-scheme: dark;
+  --background: oklch(0.129 0.042 264.695);
+  --foreground: oklch(0.984 0.003 247.858);
+  --card: oklch(0.208 0.042 265.755);
+  --card-foreground: oklch(0.984 0.003 247.858);
+  --popover: oklch(0.208 0.042 265.755);
+  --popover-foreground: oklch(0.984 0.003 247.858);
+  --primary: oklch(0.929 0.013 255.508);
+  --primary-foreground: oklch(0.208 0.042 265.755);
+  --secondary: oklch(0.279 0.041 260.031);
+  --secondary-foreground: oklch(0.984 0.003 247.858);
+  --muted: oklch(0.279 0.041 260.031);
+  --muted-foreground: oklch(0.704 0.04 256.788);
+  --accent: oklch(0.279 0.041 260.031);
+  --accent-foreground: oklch(0.984 0.003 247.858);
+  --destructive: oklch(0.704 0.191 22.216);
+  --destructive-foreground: oklch(0.984 0.003 247.858);
+  --border: oklch(1 0 0 / 10%);
+  --input: oklch(1 0 0 / 15%);
+  --ring: oklch(0.551 0.027 264.364);
+  --chart-1: oklch(0.488 0.243 264.376);
+  --chart-2: oklch(0.696 0.17 162.48);
+  --chart-3: oklch(0.769 0.188 70.08);
+  --chart-4: oklch(0.627 0.265 303.9);
+  --chart-5: oklch(0.645 0.246 16.439);
+  --sidebar: oklch(0.208 0.042 265.755);
+  --sidebar-foreground: oklch(0.984 0.003 247.858);
+  --sidebar-primary: oklch(0.488 0.243 264.376);
+  --sidebar-primary-foreground: oklch(0.984 0.003 247.858);
+  --sidebar-accent: oklch(0.279 0.041 260.031);
+  --sidebar-accent-foreground: oklch(0.984 0.003 247.858);
+  --sidebar-border: oklch(1 0 0 / 10%);
+  --sidebar-ring: oklch(0.551 0.027 264.364);
+}
+
+@layer base {
+  * {
+    border-color: var(--color-border);
+  }
+
+  body {
+    background-color: var(--color-background);
+    color: var(--color-foreground);
+  }
+}
+
+.choro { stroke: var(--card); stroke-width: 1; fill-opacity: 0.85; cursor: pointer; }
+.choro-0 { fill: var(--choro-0); } .choro-1 { fill: var(--choro-1); } .choro-2 { fill: var(--choro-2); }
+.choro-3 { fill: var(--choro-3); } .choro-4 { fill: var(--choro-4); } .choro-5 { fill: var(--choro-5); }
+.choro-selected { stroke: var(--foreground); stroke-width: 3; }
+.choro:hover { fill-opacity: 1; stroke: var(--foreground); stroke-width: 2; }
+.leaflet-container { font-family: var(--font-sans); background: var(--muted); }
+.leaflet-interactive:focus { outline: none; }
+
+.dashboard-layout { display: grid; grid-template-columns: 230px minmax(0, 1fr); gap: 16px; padding: 16px; max-width: 1800px; margin: 0 auto; }
+.dashboard-layout--single { grid-template-columns: minmax(0, 1fr); }
+.dashboard-layout--single > main { width: 100%; min-width: 0; }
+.chart-panel { width: 100%; min-width: 0; background: var(--card); border: 1px solid var(--border); border-radius: var(--radius); padding: 16px; }
+.tick-chart { width: 100%; min-width: 0; height: clamp(260px, 32vw, 380px); }
+.tick-chart > div { min-width: 0; }
+.panel-title { font-size: 12px; font-weight: 700; text-transform: uppercase; color: var(--primary); margin-bottom: 12px; }
+.header-button { background: transparent; color: var(--header-foreground); border-color: color-mix(in oklch, var(--header-foreground) 30%, transparent); }
+.header-button:hover { background: color-mix(in oklch, var(--header-foreground) 12%, var(--header)); color: var(--header-foreground); }
+.kpi-total { color: var(--chart-1); }
+.kpi-confirmed { color: var(--chart-2); }
+.kpi-progress { color: var(--chart-3); }
+.kpi-age { color: var(--chart-5); }
+.kpi-children { color: var(--chart-4); }
+@media (max-width: 1023px) {
+  .dashboard-layout { grid-template-columns: minmax(0, 1fr); padding: 12px; }
+  .filter-panel { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+  .filter-panel > h2, .filter-panel > p { grid-column: 1 / -1; }
+}
+@media (max-width: 639px) {
+  header > div { align-items: flex-start; }
+  header > div > div:last-child { flex-basis: 100%; justify-content: flex-end; }
+}
+
+/* Large transparent PNG watermark in the main Lyme-surveillance header */
+header.bg-header { position: relative; overflow: hidden; }
+header.bg-header::after { content: ""; position: absolute; right: 4%; top: -42px; width: 210px; height: 210px; opacity: .16; background: url("data:image/png;base64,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") center / contain no-repeat; pointer-events: none; }
+header.bg-header > div { position: relative; z-index: 1; }
+@media (max-width: 640px) { header.bg-header::after { right: -24px; top: -18px; width: 140px; height: 140px; opacity: .12; } }
+
+
+/* Leaflet applies .leaflet-container to the map element itself, not to a child. */
+.tick-biotope-map-fullscreen {
+  display: flex !important;
+  flex-direction: column;
+  position: fixed;
+  inset: 0;
+  z-index: 10000;
+  width: 100vw;
+  height: 100vh;
+  height: 100dvh;
+  max-height: 100dvh;
+  box-sizing: border-box;
+  overflow: hidden;
+  margin: 0;
+  border-radius: 0;
+  background: var(--card);
+}
+
+.tick-biotope-map-fullscreen > .tick-biotope-map-canvas.leaflet-container {
+  display: block;
+  position: relative;
+  flex: 1 1 0%;
+  width: 100%;
+  height: auto;
+  max-height: none;
+  min-width: 0;
+  min-height: 0;
+}
+
+/* Keep tile images and vector overlays inside the resized Leaflet viewport. */
+.tick-biotope-map-canvas.leaflet-container {
+  max-width: none;
+}
+
+/* Place the map and the seasonal activity chart in two readable desktop columns. */
+.tick-activity-overview-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.2fr) minmax(0, 0.95fr);
+  align-items: start;
+  gap: 16px;
+}
+
+@media (max-width: 1199px) {
+  .tick-activity-overview-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* Native Fullscreen API layout, following the proven EpiGIS map workspace. */
+.tick-biotope-map-fullscreen:fullscreen {
+  position: fixed !important;
+  inset: 0 !important;
+  width: 100vw !important;
+  height: 100vh !important;
+  height: 100dvh !important;
+  max-width: none !important;
+  max-height: none !important;
+  min-height: 0 !important;
+  margin: 0 !important;
+  padding: 12px !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  overflow: hidden !important;
+}
+
+.tick-biotope-map-fullscreen:fullscreen > .tick-biotope-map-canvas.leaflet-container {
+  flex: 1 1 auto !important;
+  height: auto !important;
+  min-height: 0 !important;
+  width: 100% !important;
+}
+
+/* The basemap uses Leaflet's standard tilePane, as in EpiGIS. */
+.tick-biotope-map-fullscreen .leaflet-tile-pane {
+  z-index: 200;
+}
