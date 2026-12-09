@@ -16,10 +16,10 @@ function renderEpiBrief(all,selected){
  const last=dated.at(-1),lastMonth=last?monthOf(last.date):null;
  if(!lastMonth){$("#epi-brief-content").innerHTML='<p>Недостатньо датованих записів для автоматичного аналізу.</p>';return;}
  const selectedYear=state.year?Number(state.year):Number(lastMonth.slice(0,4)),latestYear=Number(lastMonth.slice(0,4));
- const selectedRows=all.filter(r=>r.date&&Number(r.date.slice(0,4))===selectedYear);
+ const currentYearRows=all.filter(r=>r.date&&Number(r.date.slice(0,4))===selectedYear);
  const monthSet=selectedYear===latestYear?new Set(dated.filter(r=>r.date.startsWith(String(selectedYear))).map(r=>r.date.slice(5,7))):null;
  const prev=all.filter(r=>r.date&&Number(r.date.slice(0,4))===selectedYear-1&&(!monthSet||monthSet.has(r.date.slice(5,7))));
- const yoy=prev.length?((selectedRows.length-prev.length)/prev.length*100):null;
+ const yoy=prev.length?((currentYearRows.length-prev.length)/prev.length*100):null;
  const monthly=new Map();dated.forEach(r=>{const m=monthOf(r.date);monthly.set(m,(monthly.get(m)||0)+1);});
  const months=[...monthly.keys()].sort(),current=months.at(-1),prevMonth=current?addMonth(current,-1):null;
  const currCount=current?monthly.get(current):0,prevCount=prevMonth?monthly.get(prevMonth):0;
@@ -31,7 +31,7 @@ function renderEpiBrief(all,selected){
  const pct=n=>n==null?"не розраховано":(n>0?"+":"")+n.toFixed(1).replace(".",",")+"%";
  const lines=[
   `<p><b>Період аналізу:</b> ${selectedYear}. У вибірці ${fmt(selected.length)} записів із остаточним діагнозом «Хвороба Лайма».</p>`,
-  `<p><b>Рік до року:</b> ${prev.length?(` ${fmt(selectedRows.length)} проти ${fmt(prev.length)} за ${selectedYear-1} рік — ${pct(yoy)}.`):"немає повної бази для порівняння з попереднім роком."} ${selectedYear===latestYear?"Для неповного року порівняння обмежене місяцями, наявними у поточному наборі.":""}</p>`,
+  `<p><b>Рік до року:</b> ${prev.length?(` ${fmt(currentYearRows.length)} проти ${fmt(prev.length)} за ${selectedYear-1} рік — ${pct(yoy)}.`):"немає повної бази для порівняння з попереднім роком."} ${selectedYear===latestYear?"Для неповного року порівняння обмежене місяцями, наявними у поточному наборі.":""}</p>`,
   `<p><b>Останній місяць у джерелі:</b> ${current||"—"} — ${fmt(currCount)} випадків; попередній місяць — ${fmt(prevCount)}. ${prevCount?("Зміна: "+pct((currCount-prevCount)/prevCount*100)+"."):"Відсоткову зміну не розраховано через відсутню або нульову базу."}</p>`,
   `<p><b>Короткостроковий тренд:</b> ${slope==null?"недостатньо даних для оцінювання.":(slope>0?"зростання":slope<0?"зниження":"стабільність")+ " за останні 12 місяців; лінійний нахил "+(slope>0?"+":"")+fmt(slope)+" випадку/місяць."}</p>`,
   `<p><b>Територіальна структура:</b> ${top.length?top.map(([n,v])=>esc(n)+" — "+fmt(v)).join("; "):"територіальні дані не заповнені."}</p>`,
