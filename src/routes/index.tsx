@@ -1,10 +1,8 @@
 import { createFileRoute, useRouter, type ErrorComponentProps } from "@tanstack/react-router";
-import { queryOptions, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
+import { queryOptions, useSuspenseQuery } from "@tanstack/react-query";
 import { useMemo, useState, useEffect } from "react";
 import { Area, ComposedChart, CartesianGrid, Line, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { getCases } from "@/lib/cases.functions";
-import type { CaseMode } from "@/lib/lyme-data";
-import { CasePointsMap } from "@/components/dashboard/CasePointsMap";
 import { DashboardTabs } from "@/components/dashboard/DashboardTabs";
 import { DeveloperFooter } from "@/components/dashboard/DeveloperFooter";
 import { InstitutionLogo } from "@/components/dashboard/InstitutionLogo";
@@ -23,7 +21,7 @@ import { seasonalForecast } from "@/lib/epi";
 import { EpidemiologicalOverview } from "@/components/dashboard/EpidemiologicalOverview";
 import { communityView, forecastChartData, type CommunitySort } from "@/lib/dashboard-view";
 
-const casesQuery = (mode: CaseMode) => queryOptions({ queryKey: ["cases", mode], queryFn: () => getCases({ data: { mode } }), staleTime: 10 * 60_000 });
+const casesQuery = queryOptions({ queryKey: ["cases"], queryFn: () => getCases(), staleTime: 5 * 60_000 });
 
 export const Route = createFileRoute("/")({
   validateSearch: (search: Record<string, unknown>) => ({
@@ -41,7 +39,7 @@ export const Route = createFileRoute("/")({
       { name: "twitter:card", content: "summary_large_image" },
     ],
   }),
-  loader: ({ context }) => context.queryClient.ensureQueryData(casesQuery("valid")),
+  loader: ({ context }) => context.queryClient.ensureQueryData(casesQuery),
   component: Dashboard,
   errorComponent: DashError,
   notFoundComponent: () => <p className="p-8">Не знайдено</p>,
@@ -61,11 +59,7 @@ const MONTHS = ["січ", "лют", "бер", "кві", "тра", "чер", "л�
 const fmtMonth = (m: string) => `${MONTHS[Number(m.slice(5, 7)) - 1] ?? ""} ${m.slice(2, 4)}`;
 
 function Dashboard() {
-  const [mode, setMode] = useState<CaseMode>("valid");
-  const queryClient = useQueryClient();
-  const { data: payload, dataUpdatedAt, isFetching } = useSuspenseQuery(casesQuery(mode));
-  const data = payload.records;
-  const metrics = payload.metrics;
+  const { data, dataUpdatedAt, isFetching, refetch } = useSuspenseQuery(casesQuery);
   const [fullscreen, setFullscreen] = useState(false);
   const [showForecast, setShowForecast] = useState(false);
   const { q, sort, ascending } = Route.useSearch();
@@ -86,17 +80,16 @@ function Dashboard() {
       else await document.documentElement.requestFullscreen();
     } catch { setFullscreen(false); }
   };
-  const years = useMemo(() => uniq(data.map((r) => r.reportYear == null ? r.date?.slice(0, 4) ?? null : String(r.reportYear))), [data]);
+  const years = useMemo(() => uniq(data.map((r) => r.date?.slice(0, 4) ?? null)), [data]);
   const dy = defaultYear(years);
   const initial: Filters = { years: dy ? [dy] : [], months: [], district: ALL, community: ALL, age: ALL };
   const [f, setF] = useState<Filters>(initial);
-  const [classificationFilter, setClassificationFilter] = useState("all");
   const set = (k: Exclude<keyof Filters, "years" | "months">) => (v: string) => setF((p) => ({ ...p, [k]: v, ...(k === "district" ? { community: ALL } : {}) }));
 
   const districts = useMemo(() => uniq(data.map((r) => r.district)), [data]);
   const communities = useMemo(() => uniq(data.filter((r) => f.district === ALL || r.district === f.district).map((r) => r.community)), [data, f.district]);
 
-  const rows = useMemo(() => applyFilters(data, f).filter((r) => classificationFilter === "all" || r.classificationGroup === classificationFilter), [data, f, classificationFilter]);
+  const rows = useMemo(() => applyFilters(data, f), [data, f]);
   const mapRows = useMemo(() => applyFilters(data, { ...f, community: ALL, district: ALL }), [data, f]);
   const mapCounts = useMemo(() => countsByCommunity(mapRows), [mapRows]);
   const districtCounts = useMemo(() => countsByCommunity(mapRows.map((r) => ({ ...r, community: r.district }))), [mapRows]);
@@ -145,7 +138,7 @@ function Dashboard() {
             <p className="text-xs text-header-foreground/75">Випадки · {data.length} випадків з остаточним діагнозом</p>
           </div>
           <div className="flex items-center gap-2">
-            <Button variant="outline" size="sm" className="header-button" onClick={() => { void getCases({ data: { mode, forceRefresh: true } }).then((fresh) => queryClient.setQueryData(["cases", mode], fresh)); }} disabled={isFetching}>
+            <Button variant="outline" size="sm" className="header-button" onClick={() => { void refetch(); }} disabled={isFetching}>
               <RefreshCw className={`size-4 ${isFetching ? "animate-spin motion-reduce:animate-none" : ""}`} />Оновити
             </Button>
             <Button variant="outline" size="icon" className="header-button size-8" onClick={() => { void toggleFullscreen(); }} aria-label={fullscreen ? "Вийти з повного екрана" : "На весь екран"} title={fullscreen ? "Вийти з повного екрана" : "На весь екран"}>
@@ -164,34 +157,23 @@ function Dashboard() {
         <aside className="min-w-0">
           <div className="filter-panel space-y-3 rounded-lg border bg-card p-4 lg:sticky lg:top-4">
             <h2 className="panel-title">Фільтри</h2>
-          <div className="space-y-2"><h3 className="text-xs font-medium">Режим даних</h3><div className="grid grid-cols-2 gap-1">{([["valid","Валідні"],["all","Усі записи"],["possible","Можливі"],["rejected","Відхилені"]] as [CaseMode,string][]).map(([value,label]) => <Button key={value} size="sm" variant={mode === value ? "default" : "outline"} onClick={() => { setMode(value); setClassificationFilter("all"); setF((p) => ({ ...p, years: [], months: [], district: ALL, community: ALL, age: ALL })); }}>{label}</Button>)}</div></div>
           <Chips label="Роки" all="Усі роки" items={years.map((y) => [y, y] as [string, string])} value={f.years} onChange={(v) => setF((p) => ({ ...p, years: v }))} />
           <Chips label="Місяці" all="Усі місяці" items={MONTHS.map((m, i) => [String(i + 1).padStart(2, "0"), m] as [string, string])} value={f.months} onChange={(v) => setF((p) => ({ ...p, months: v }))} cols />
           <Pick label="Район" value={f.district} onChange={set("district")} items={[[ALL, "Усі райони"], ...districts.map((d) => [d, d] as [string, string])]} />
           <Pick label="Громада" value={f.community} onChange={set("community")} items={[[ALL, "Усі громади"], ...communities.map((d) => [d, d] as [string, string])]} />
-          <Pick label="Класифікація" value={classificationFilter} onChange={setClassificationFilter} items={[["all", "Усі класифікації"], ...["Підтверджений", "Ймовірний", "Можливий", "Відхилений", "Не визначено"].map((v) => [v, v] as [string, string])]} />
           <Pick label="Вік" value={f.age} onChange={set("age")} items={[[ALL, "Усі вікові групи"], ...AGE_GROUPS.map((a) => [a.id, a.label] as [string, string])]} />
-            <Button variant="outline" size="sm" className="w-full" onClick={() => { setF(initial); setClassificationFilter("all"); setMode("valid"); }}><RotateCcw className="size-3.5" />Скинути фільтри</Button>
+            <Button variant="outline" size="sm" className="w-full" onClick={() => setF(initial)}><RotateCcw className="size-3.5" />Скинути фільтри</Button>
             <p className="text-xs text-muted-foreground">Знайдено записів: {rows.length} з {data.length}</p>
           </div>
         </aside>
         <main className="min-w-0 space-y-4">
-        <p className="rounded-md border-l-2 border-primary bg-card px-3 py-2 text-xs leading-relaxed text-muted-foreground">За замовчуванням показано валідні випадки: статус «Закритий», остаточний діагноз «Хвороба Лайма», область реєстрації — Тернопільська або не вказана, класифікація — підтверджений чи ймовірний. Сирі записи ЕЛІССЗ можуть бути чисельно більшими. Для офіційного порівняння використовуйте вкладку «Захворюваність»: 248 випадків за 2024 рік і 362 за 2025 рік (дані звітної вкладки; не підмінюються сирим вивантаженням). Поточний режим: {mode === "valid" ? "валідні" : mode === "all" ? "усі записи" : mode === "possible" ? "можливі" : "відхилені"}.</p>
         <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
           <Kpi label="Усього випадків" value={rows.length} tone="total" />
           <Kpi label="Медіана віку" value={med == null ? "—" : `${med}`} sub="років" tone="age" />
           <Kpi label="Діти до 18 років" value={children} sub={pct(children)} tone="children" />
         </div>
-        <section className="chart-panel">
-          <h2 className="panel-title">Валідні випадки за звітними роками</h2>
-          <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-5">
-            {metrics.byYear.map((item) => <div key={item.year} className="rounded-md border bg-card p-3 text-center"><p className="text-xs text-muted-foreground">{item.year}</p><p className="text-2xl font-bold text-primary">{item.valid.toLocaleString("uk-UA")}</p><p className="text-xs text-muted-foreground">валідних із {item.total.toLocaleString("uk-UA")} записів</p></div>)}
-          </div>
-          <p className="mt-2 text-xs text-muted-foreground">Агрегати формуються на Worker до передавання даних у браузер. Геокодовано: {metrics.geoMatched}; без координат: {metrics.withoutGeo}.</p>
-        </section>
 
         {/* Epidemiological overview temporarily hidden at user request. */}
-        <section className="chart-panel"><h2 className="panel-title">Географія випадків</h2><CasePointsMap points={rows.filter((r) => r.geoMatched && r.lat != null && r.lng != null).map((r) => ({ lat: r.lat!, lng: r.lng!, label: r.settlement ?? "Населений пункт не вказано", community: r.community ?? "Громада не визначена", district: r.district ?? "Район не визначений" }))} /></section>
         <div className="grid gap-4 xl:grid-cols-2">
         <section className="chart-panel">
           <div className="flex flex-wrap items-center justify-between gap-2"><h2 className="panel-title mb-0">Динаміка випадків за місяцями</h2><div className="flex flex-wrap items-center gap-2"><Button variant={showForecast ? "default" : "outline"} size="sm" aria-pressed={showForecast} disabled={!forecast.length} onClick={() => setShowForecast((v) => !v)}>Прогноз</Button><ChartExportButton targetId="cases-monthly-chart" fileName="Динаміка-випадків-за-місяцями" /></div></div>
