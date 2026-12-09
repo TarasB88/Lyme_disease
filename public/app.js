@@ -1,5 +1,5 @@
 const $=s=>document.querySelector(s);
-const state={tab:"cases",data:{},year:"",district:"",community:"",month:"",age:"",charts:[],map:null,markers:null,geo:null,caseMapMode:"district"};
+const state={tab:"cases",data:{},year:"",district:"",community:"",month:"",age:"",charts:[],map:null,markers:null,geo:null,caseMapMode:"district",indicatorMode:"absolute"};
 const tabs={cases:"Епідеміологічний огляд",incidence:"Захворюваність",indicators:"Індикаторні показники",activity:"Активність кліщів і біотопи",bites:"Присмоктування кліщів"};
 const fmt=n=>n==null||!Number.isFinite(Number(n))?"—":Number(n).toLocaleString("uk-UA",{maximumFractionDigits:2});
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -132,18 +132,46 @@ function renderIncidence(){
  chart("inc-ticks","bar",years,[{label:"Досліджено кліщів",data:rows.map(r=>r.tickCount),backgroundColor:"#6b9d86"}],{plugins:{legend:{display:false}}});
  chart("inc-infected","line",years,[{label:"Інфіковані кліщі, %",data:rows.map(r=>r.infectedTicksPct),borderColor:"#c27b4f"}],{plugins:{legend:{display:false}}});
 }
-function renderIndicators(){
- const all=state.data.indicators||[],rows=all.filter(r=>(!state.year||String(r.year)===state.year));
- const groups=[...new Set(rows.map(r=>r.group))];
- const selected=groups;
- $("#data-content").innerHTML=`<div class="page-head"><div><h3>${tabs.indicators}</h3><p>Структура, річна динаміка та абсолютні значення індикаторних показників із вихідного аркуша «Індикаторні».</p></div><span class="pill">${groups.length} груп показників</span></div>
- <div class="kpi-grid">${kpi("Рядків показників",rows.length)}${kpi("Груп показників",groups.length)}${kpi("Років у вибірці",new Set(rows.map(r=>r.year)).size)}${kpi("Унікальних показників",new Set(rows.map(r=>r.name)).size)}</div>
- <div class="charts-grid">${selected.map((g,i)=>card(esc(g),"indicator-"+i)).join("")}</div>
- <h4 class="table-title">Деталізація індикаторних показників</h4>${table(["Група","Показник","Рік","Кількість","Значення у джерелі","Одиниця"],rows.map(r=>[esc(r.group),esc(r.name),r.year,fmt(r.count),fmt(r.reportedValue),esc(r.unit)]))}
- <p class="note">Відсотки наведено без перерахунку з таблиці. Кожна група може мати власний знаменник; частки різних груп не порівнюються між собою. Показник на 100 тис. населення не є відсотком.</p>`;
- destroyCharts();
- selected.forEach((g,i)=>{const vals=rows.filter(r=>r.group===g);const years=[...new Set(vals.map(r=>r.year))].sort();const names=[...new Set(vals.map(r=>r.name))];chart("indicator-"+i,"line",years,names.map((n,j)=>({label:n,data:years.map(y=>vals.find(r=>r.year===y&&r.name===n)?.count??null),borderColor:["#368467","#477b9b","#c27b4f","#8d78a8","#a4a34c"][j%5]})));});
+function indicatorBasis(data,group,year){
+ const rows=data.filter(r=>r.group===group&&r.year===year),missing={denominator:null,label:"Знаменник не підтверджено джерелом",validated:false,remainder:0};
+ if(!rows.length||rows.some(r=>r.unit!=="%"||r.reportedValue==null))return missing;
+ const annual=data.filter(r=>r.year===year),total=annual.find(r=>r.name.startsWith("Кількість хворих та підозрілих")),confirmed=annual.find(r=>r.name==="Підтверджені випадки Хвороби Лайма"),sum=rows.reduce((n,r)=>n+r.count,0);
+ const candidates=[{denominator:confirmed?.count??0,label:"Підтверджені випадки"},{denominator:total?.count??0,label:"Хворі та підозрілі за екстреними повідомленнями"},...(rows.length>1?[{denominator:sum,label:"Сума категорій групи"}]:[])];
+ const match=candidates.find(c=>c.denominator>0&&sum<=c.denominator&&rows.every(r=>r.reportedValue>=0&&r.reportedValue<=100&&Math.abs(r.count/c.denominator*100-r.reportedValue)<=.11));
+ return match?{...match,validated:true,remainder:match.denominator-sum}:missing;
 }
+function renderIndicators(){
+ const all=state.data.indicators||[],rows=all.filter(r=>!state.year||String(r.year)===state.year),groups=[...new Set(rows.map(r=>r.group))],years=[...new Set(all.map(r=>r.year))].sort((a,b)=>a-b);
+ const modes=[["absolute","Абсолютні значення"],["structure","Структура"],["trend","Динаміка"],["combined","Кількість і частка / рівень"]];
+ $("#data-content").innerHTML=`<div class="page-head"><div><h3>${tabs.indicators}</h3><p>Річні індикаторні показники. Структурні частки показуються лише після перевірки узгодженості з річним знаменником.</p></div><span class="pill">${groups.length} груп показників</span></div>
+ <div class="indicator-modes">${modes.map(([v,l])=>`<button type="button" class="map-action ${state.indicatorMode===v?"active":""}" data-indicator-mode="${v}">${l}</button>`).join("")}</div>
+ <div class="kpi-grid">${kpi("Рядків показників",rows.length)}${kpi("Груп показників",groups.length)}${kpi("Років у джерелі",years.length)}${kpi("Унікальних показників",new Set(rows.map(r=>r.name)).size)}</div>
+ <div class="indicator-grid">${groups.map((g,i)=>{const names=[...new Set(rows.filter(r=>r.group===g).map(r=>r.name))];return `<article class="chart-card indicator-card"><div class="indicator-card-heading"><h4 class="chart-title">${esc(g)}</h4>${state.indicatorMode==="combined"&&names.length>1?`<select class="indicator-metric" data-indicator-group="${i}">${names.map(n=>`<option value="${esc(n)}">${esc(n)}</option>`).join("")}</select>`:""}</div><div class="chart-wrap"><canvas id="indicator-${i}"></canvas></div><div id="indicator-note-${i}" class="muted"></div></article>`;}).join("")}</div>
+ <h4 class="table-title">Деталізація індикаторних показників</h4>${table(["Група","Показник","Рік","Кількість","Значення у джерелі","Одиниця"],rows.map(r=>[esc(r.group),esc(r.name),r.year,fmt(r.count),fmt(r.reportedValue),esc(r.unit)]))}
+ <p class="note">Відсотки наведено без перерахунку з таблиці. Кожна група може мати власний знаменник; частки різних груп не порівнюються між собою. Показник на 100 тис. населення не є відсотком. У режимі «Структура» непідтверджені знаменники не використовуються для побудови кругової діаграми.</p>`;
+ destroyCharts();
+ $("#data-content").querySelectorAll("[data-indicator-mode]").forEach(btn=>btn.addEventListener("click",()=>{state.indicatorMode=btn.dataset.indicatorMode;renderIndicators();}));
+ const metricSelections=new Map();
+ groups.forEach((g,i)=>{const groupRows=rows.filter(r=>r.group===g),names=[...new Set(groupRows.map(r=>r.name))],ys=[...new Set(groupRows.map(r=>r.year))].sort((a,b)=>a-b),selectedYear=state.year?Number(state.year):(ys.at(-1)||0),basis=indicatorBasis(all,g,selectedYear),mode=state.indicatorMode,colors=["#368467","#477b9b","#c27b4f","#8d78a8","#a4a34c","#9b6b54","#5e91a8","#b17c9c"];
+  const selectedMetric=names.includes(metricSelections.get(g))?metricSelections.get(g):names[0];
+  const note=$("#indicator-note-"+i);
+  if(mode==="structure"){
+   if(names.length>1&&basis.validated){const structure=groupRows.filter(r=>r.year===selectedYear);if(basis.remainder>0)structure.push({name:"Не деталізовано в джерелі",count:basis.remainder,reportedValue:null});const canvas=$("#indicator-"+i);state.charts.push(new Chart(canvas,{type:"doughnut",data:{labels:structure.map(r=>r.name),datasets:[{data:structure.map(r=>r.count),backgroundColor:structure.map((r,j)=>colors[j%colors.length]),borderWidth:1}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{position:"bottom",labels:{font:{size:9},boxWidth:9}},tooltip:{callbacks:{label:ctx=>{const r=structure[ctx.dataIndex];return r.name+": "+fmt(r.count)+(r.reportedValue==null?"":" · "+fmt(r.reportedValue)+"%");}}}}}}));note.textContent=`${selectedYear} · ${basis.label} · N = ${fmt(basis.denominator)}`;}
+   else{chart("indicator-"+i,"bar",ys,names.map((n,j)=>({label:n,data:ys.map(y=>groupRows.find(r=>r.year===y&&r.name===n)?.count??null),backgroundColor:colors[j%colors.length]})));note.textContent=names.length===1?"Окремий показник не є структурою взаємовиключних категорій.":"Структуру не побудовано: відсотки не узгоджені з доступним знаменником.";}
+  }else if(mode==="combined"){
+   const metric=selectedMetric,itemRows=ys.map(y=>groupRows.find(r=>r.year===y&&r.name===metric));
+   const canvas=$("#indicator-"+i);
+   state.charts.push(new Chart(canvas,{type:"bar",data:{labels:ys,datasets:[{type:"bar",label:"Кількість",data:itemRows.map(r=>r?.count??null),backgroundColor:"#c27b4f",yAxisID:"y"},{type:"line",label:groupRows[0]?.unit==="%"?"Частка, %":"Показник на 100 тис.",data:itemRows.map(r=>r?.reportedValue??null),borderColor:"#368467",backgroundColor:"#368467",yAxisID:"y1",spanGaps:false,tension:.2}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{position:"bottom",labels:{font:{size:9},boxWidth:9}}},scales:{x:{ticks:{font:{size:9}}},y:{beginAtZero:true,ticks:{font:{size:9}}},y1:{beginAtZero:true,position:"right",grid:{drawOnChartArea:false},ticks:{font:{size:9}}}}}}));
+   note.textContent=`Показник: ${metric} · ${groupRows[0]?.unit||"одиниця не визначена"}`;
+  }else{
+   const datasets=names.map((n,j)=>({label:n,data:ys.map(y=>groupRows.find(r=>r.year===y&&r.name===n)?.count??null),borderColor:colors[j%colors.length],backgroundColor:colors[j%colors.length]}));
+   chart("indicator-"+i,mode==="trend"?"line":"bar",ys,datasets,mode==="trend"?{}:{});
+   note.textContent=mode==="trend"?"Кількість за роками; пропуски не трактуються як нуль.":"Абсолютні значення з річного джерела.";
+  }
+ });
+ $("#data-content").querySelectorAll(".indicator-metric").forEach(el=>el.addEventListener("change",e=>{const group=groups[Number(e.target.dataset.indicatorGroup)];metricSelections.set(group,e.target.value);renderIndicators();}));
+}
+
 function renderActivity(){
  const data=state.data.ticks||{activity:[]},bio=state.data.biotopes||[],activity=data.activity||[],mapped=bio.filter(r=>r.latitude!=null&&r.longitude!=null);
  const years=activity.map(r=>r.year);
