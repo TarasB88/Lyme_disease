@@ -124,26 +124,67 @@ function renderActivity(){
  $("#data-content").innerHTML=`<div class="page-head"><div><h3>${tabs.activity}</h3><p>Початок і завершення сезонної активності, тривалість сезону та просторовий розподіл зареєстрованих біотопів.</p></div><span class="pill">${mapped.length} точок із координатами</span></div>
  <div class="kpi-grid">${kpi("Років спостереження",activity.length)}${kpi("Біотопів у реєстрі",bio.length)}${kpi("Біотопів із координатами",mapped.length)}${kpi("Громад у реєстрі",new Set(bio.map(r=>r.community).filter(Boolean)).size)}</div>
  <div class="charts-grid">${card("Тривалість сезону активності, днів","activity-duration")}${card("Початок і завершення сезону","activity-period")}</div>
- <section class="map-card"><h4>Інтерактивна карта біотопів кліщів</h4><div class="map-controls"><label><input type="checkbox" id="show-points" checked> Показати точки біотопів</label></div><div id="biotope-map" class="map"></div><p class="map-legend">Точки відображають записи з валідними координатами. Записи без координат зберігаються в загальному підрахунку та таблиці.</p></section>
+ <section class="map-card"><div class="map-heading"><h4>Інтерактивна карта біотопів кліщів</h4><div class="map-controls"><button class="map-action active" id="base-street" type="button">▤ Вулична</button><button class="map-action" id="base-satellite" type="button">▧ Супутник</button><button class="map-action" id="toggle-mask" type="button">□ Маска області: вимк</button><button class="map-action active" id="show-points" type="button">● Точки біотопів</button><button class="map-action active" id="show-density" type="button">▦ Біотопи по громадах</button><button class="map-action" id="export-map" type="button">↓ PNG</button></div></div><div id="biotope-map" class="map"></div><div class="map-legend" id="map-density-legend">Кількість біотопів у громаді: менше <span class="density-scale"></span> більше · без біотопів — світло-сірий</div><p class="map-legend">На карті показуються точки з валідними координатами. Кількість біотопів за громадами враховує також записи без координат.</p><div class="map-stats" id="map-stats"></div><p class="map-message" id="map-message" hidden></p></section>
  <h4 class="table-title">Річні показники активності</h4>${table(["Рік","Перша реєстрація","Остання реєстрація","Тривалість, днів"],activity.map(r=>[r.year,esc(r.firstAttackDate||"—"),esc(r.lastAttackDate||"—"),fmt(r.seasonDays)]))}
  <h4 class="table-title">Біотопи за громадами</h4>${table(["Назва біотопу","Тип","Населений пункт","Громада","Дата","Координати"],bio.map(r=>[esc(r.name),esc(r.habitat||"—"),esc(r.settlement||r.locality||"—"),esc(r.community||"—"),esc(r.date||"—"),r.latitude!=null?`${r.latitude.toFixed(5)}, ${r.longitude.toFixed(5)}`:"—"]))}`;
  destroyCharts();
  chart("activity-duration","bar",activity.map(r=>r.year),[{label:"Тривалість, днів",data:activity.map(r=>r.seasonDays),backgroundColor:"#4d9476"}],{plugins:{legend:{display:false}}});
  chart("activity-period","bar",activity.map(r=>r.year),[{label:"Початок сезону (день року)",data:activity.map(r=>dateOrdinal(r.firstAttackDate)),backgroundColor:"#477b9b"},{label:"Завершення сезону (день року)",data:activity.map(r=>dateOrdinal(r.lastAttackDate)),backgroundColor:"#c27b4f"}]);
- initMap(mapped);
+ initMap(mapped,bio);
 }
 function dateOrdinal(v){if(!v)return null;const m=String(v).match(/(\d{1,2})[.\/-](\d{1,2})/);if(!m)return null;return Math.round((Date.UTC(2020,+m[2]-1,+m[1])-Date.UTC(2020,0,0))/86400000);}
-function initMap(points){
- if(!window.L){setTimeout(()=>{if($("#biotope-map"))initMap(points);},400);return;}
+function communityKey(value){return key(value).split(" ")[0]||"";}
+const densityColors=["#f1f5f9","#e5f5e0","#a1d99b","#fff2a8","#fdae6b","#e65555"];
+function densityColor(count,max){if(count<=0||max<=0)return densityColors[0];const cls=Math.min(5,Math.max(1,Math.ceil(Math.sqrt(count/max)*5)));return densityColors[cls];}
+function setMapMessage(message){const el=$("#map-message");if(el){el.textContent=message||"";el.hidden=!message;}}
+async function exportMapPng(){
+ if(!state.map)return;
+ if(!window.html2canvas){setMapMessage("Експорт PNG недоступний: бібліотека не завантажилася.");return;}
+ const btn=$("#export-map");if(btn){btn.disabled=true;btn.textContent="PNG…";}
+ try{
+  await new Promise(resolve=>requestAnimationFrame(resolve));
+  const canvas=await window.html2canvas(state.map.getContainer(),{useCORS:true,allowTaint:false,backgroundColor:"#ffffff",scale:2,logging:false});
+  const blob=await new Promise(resolve=>canvas.toBlob(resolve,"image/png"));
+  if(!blob)throw new Error("PNG не сформовано.");
+  const url=URL.createObjectURL(blob),link=document.createElement("a");link.href=url;link.download="ternopil-biotope-map-"+new Date().toISOString().slice(0,10)+".png";link.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
+  setMapMessage("");
+ }catch(e){setMapMessage("Не вдалося експортувати карту. Можливо, постачальник тайлів обмежує CORS; спробуйте інший базовий шар.");}
+ finally{if(btn){btn.disabled=false;btn.textContent="↓ PNG";}}
+}
+function initMap(points,bio){
+ if(!window.L){setTimeout(()=>{if($("#biotope-map"))initMap(points,bio);},400);return;}
  if(state.map){state.map.remove();state.map=null;}
- state.map=L.map("biotope-map").setView([49.45,25.6],8);
- L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",{maxZoom:18,attribution:"© OpenStreetMap"}).addTo(state.map);
- fetch("/ternopil-reference.geojson").then(r=>r.ok?r.json():null).then(g=>{if(g)L.geoJSON(g,{style:{color:"#477b68",weight:1.2,fillColor:"#9bb9a6",fillOpacity:.05}}).addTo(state.map);}).catch(()=>{});
- state.markers=L.layerGroup().addTo(state.map);
- points.forEach(r=>L.circleMarker([r.latitude,r.longitude],{radius:5,color:"#1d624a",weight:1,fillColor:"#4d9476",fillOpacity:.8}).bindPopup(`<b>${esc(r.name)}</b><br>${esc(r.habitat||"")}<br>${esc(r.settlement||r.locality||"")} · ${esc(r.community||"")}<br>${esc(r.date||"")}`).addTo(state.markers));
- if(points.length){const bounds=L.latLngBounds(points.map(r=>[r.latitude,r.longitude]));if(bounds.isValid())state.map.fitBounds(bounds.pad(.12));}
- $("#show-points")?.addEventListener("change",e=>{if(e.target.checked)state.map.addLayer(state.markers);else state.map.removeLayer(state.markers);});
- setTimeout(()=>state.map.invalidateSize(),100);
+ const L=window.L,map=L.map("biotope-map",{minZoom:6,scrollWheelZoom:true}).setView([49.55,25.55],8);
+ state.map=map;
+ const tiles={
+  street:L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png",{maxZoom:19,attribution:"© OpenStreetMap contributors",crossOrigin:true}),
+  satellite:L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",{maxZoom:19,attribution:"Tiles © Esri",crossOrigin:true})
+ };
+ state.mapBase="street";tiles.street.addTo(map);
+ $("#base-street")?.addEventListener("click",()=>{if(state.mapBase!=="street"){map.removeLayer(tiles[state.mapBase]);tiles.street.addTo(map);state.mapBase="street";}$("#base-street").classList.add("active");$("#base-satellite").classList.remove("active");});
+ $("#base-satellite")?.addEventListener("click",()=>{if(state.mapBase!=="satellite"){map.removeLayer(tiles[state.mapBase]);tiles.satellite.addTo(map);state.mapBase="satellite";}$("#base-satellite").classList.add("active");$("#base-street").classList.remove("active");});
+ state.markers=L.layerGroup().addTo(map);
+ const icon=L.divIcon({className:"biotope-tick-marker",html:'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" width="28" height="28"><g fill="none" stroke="#422719" stroke-width="1.8" stroke-linecap="round"><path d="M12 12 7 8 5 9M11 16 6 15 4 17M12 20 7 22 6 25M20 12 25 8 27 9M21 16 26 15 28 17M20 20 25 22 26 25"/></g><ellipse cx="16" cy="18" rx="4.5" ry="7" fill="#834526" stroke="#422719"/><circle cx="16" cy="9.5" r="2.5" fill="#5b3524" stroke="#422719"/></svg>',iconSize:[28,28],iconAnchor:[14,14]});
+ points.forEach(r=>L.marker([r.latitude,r.longitude],{icon,title:r.name,alt:r.name}).bindPopup(`<b>${esc(r.name)}</b><br>Населений пункт: ${esc(r.settlement||r.locality||"не вказано")}<br>Громада: ${esc(r.community||"не вказано")}<br>Тип біотопу: ${esc(r.habitat||"—")}<br>Дата: ${esc(r.date||"—")}<br>Примітка: ${esc(r.notes||"—")}<br>Координати: ${r.latitude.toFixed(5)}, ${r.longitude.toFixed(5)}`).bindTooltip(esc(r.settlement||r.locality||r.name),{direction:"top"}).addTo(state.markers));
+ $("#show-points")?.addEventListener("click",()=>{if(map.hasLayer(state.markers)){map.removeLayer(state.markers);$("#show-points").classList.remove("active");}else{state.markers.addTo(map);$("#show-points").classList.add("active");}});
+ let densityLayer=null,maskLayer=null;
+ fetch("/ternopil-reference.geojson").then(r=>{if(!r.ok)throw new Error("Boundary fetch failed");return r.json();}).then(g=>{
+  const features=g.features||[],districts=features.filter(f=>f.properties?.kind==="district"),communities=features.filter(f=>f.properties?.kind==="community");
+  const bounds=L.geoJSON({type:"FeatureCollection",features:communities});if(bounds.getBounds().isValid())map.fitBounds(bounds.getBounds().pad(.04));
+  const counts=new Map();bio.forEach(r=>{if(r.community){const k=communityKey(r.community);counts.set(k,(counts.get(k)||0)+1);}});
+  const max=Math.max(0,...counts.values());
+  const communityLayer=L.geoJSON({type:"FeatureCollection",features:communities},{style:f=>{const k=communityKey(f.properties?.key||f.properties?.name||""),n=counts.get(k)||0;return{color:"#475569",weight:1,opacity:.9,fillColor:densityColor(n,max),fillOpacity:.72};},onEachFeature:(f,layer)=>{const k=communityKey(f.properties?.key||f.properties?.name||""),n=counts.get(k)||0,name=f.properties?.name||f.properties?.key||"Громада";layer.bindTooltip(esc(name)+": "+fmt(n)+" біотопів",{sticky:true});layer.bindPopup(`<b>${esc(name)}</b><br>Кількість біотопів: ${fmt(n)}`);layer.on("mouseover",()=>{layer.setStyle({weight:2.4,color:"#1e293b",fillOpacity:.9});layer.bringToFront();});layer.on("mouseout",()=>communityLayer.resetStyle(layer));}});
+  communityLayer.addTo(map);densityLayer=communityLayer;
+  $("#show-density")?.addEventListener("click",()=>{if(map.hasLayer(densityLayer)){map.removeLayer(densityLayer);$("#show-density").classList.remove("active");}else{densityLayer.addTo(map);$("#show-density").classList.add("active");}});
+  const exteriorRings=feature=>{const geom=feature.geometry||{},coords=geom.coordinates||[],polys=geom.type==="Polygon"?[coords]:geom.type==="MultiPolygon"?coords:[];return polys.flatMap(poly=>Array.isArray(poly?.[0])?[poly[0].map(([lng,lat])=>[lat,lng])]:[]);};
+  const outer=[[45,18],[54,18],[54,34],[45,34],[45,18]],holes=districts.flatMap(exteriorRings);
+  maskLayer=L.polygon([outer,...holes],{stroke:false,fillColor:"#fff",fillOpacity:1,fillRule:"evenodd",interactive:false});
+  $("#toggle-mask")?.addEventListener("click",()=>{if(map.hasLayer(maskLayer)){map.removeLayer(maskLayer);$("#toggle-mask").textContent="□ Маска області: вимк";$("#toggle-mask").classList.remove("active");}else{maskLayer.addTo(map);$("#toggle-mask").textContent="□ Маска області: увімк";$("#toggle-mask").classList.add("active");}});
+  $("#map-stats").innerHTML=`Біотопи на карті: <b>${points.length}</b> із ${bio.length} · Прив’язано до громад: <b>${[...counts.values()].reduce((x,y)=>x+y,0)}</b> · Без громади: <b>${bio.filter(r=>!r.community).length}</b>`;
+  setMapMessage("");
+ }).catch(()=>setMapMessage("Не вдалося завантажити межі громад. Базова карта та точки біотопів залишаються доступними."));
+ $("#export-map")?.addEventListener("click",exportMapPng);
+ setTimeout(()=>map.invalidateSize(),150);
 }
 function renderBites(){
  const data=state.data.ticks||{bites:[],biteYears:[]},rows=data.bites||[],filtered=rows.filter(r=>!state.year||String(r.year)===state.year);
