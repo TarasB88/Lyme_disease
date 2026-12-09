@@ -51,3 +51,42 @@ export function finalDiagnosisCase(row: Record<string, unknown>): CaseRecord | n
     residenceType: residenceType(field(row, ["Населений пункт"])),
   };
 }
+
+
+/** Resolve spreadsheet columns once, then transform each CSV row into aggregate-safe fields. */
+export function createFinalDiagnosisCaseParser(headers: string[]) {
+  const normalizedHeaders = headers.map(normalizedHeader);
+  const column = (aliases: string[]) => {
+    for (const alias of aliases) {
+      const direct = headers.indexOf(alias);
+      if (direct >= 0) return direct;
+    }
+    for (const alias of aliases) {
+      const match = normalizedHeaders.indexOf(normalizedHeader(alias));
+      if (match >= 0) return match;
+    }
+    return -1;
+  };
+
+  const columns = [
+    ["Остаточний діагноз", column(["Остаточний діагноз"])],
+    ["Дата остаточного діагнозу", column(["Дата остаточного діагнозу"])],
+    ["Вік", column(["Вік"])],
+    ["Район", column(["Район", "Назва району"])],
+    ["ОТГ", column(["ОТГ", "ТГ", "Територіальна громада", "Назва громади", "Громада"])],
+    ["Лабораторне дослідження 1. Результат тесту", column(["Лабораторне дослідження 1. Результат тесту"])],
+    ["Населений пункт", column(["Населений пункт"])],
+  ] as const;
+
+  if (columns[0][1] < 0) {
+    throw new Error("CSV source does not contain the «Остаточний діагноз» column");
+  }
+
+  return (values: string[]): CaseRecord | null => {
+    const row: Record<string, unknown> = {};
+    for (const [key, index] of columns) {
+      if (index >= 0) row[key] = values[index] ?? null;
+    }
+    return finalDiagnosisCase(row);
+  };
+}
