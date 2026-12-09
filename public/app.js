@@ -11,6 +11,57 @@ function kpi(label,value,note=""){return `<div class="kpi"><span>${label}</span>
 function card(title,id,subtitle=""){return `<article class="chart-card"><h4 class="chart-title">${title}</h4>${subtitle?`<p class="chart-subtitle">${subtitle}</p>`:""}<div class="chart-wrap"><canvas id="${id}"></canvas></div></article>`;}
 function table(headers,rows){if(!rows.length)return '<div class="empty-note">Немає даних для відображення.</div>';return `<div class="table-wrap"><table class="summary-table"><thead><tr>${headers.map(h=>`<th>${h}</th>`).join("")}</tr></thead><tbody>${rows.map(r=>`<tr>${r.map(v=>`<td>${v??"—"}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`;}
 function currentCases(){return (state.data.cases||[]).filter(r=>(!state.year||yearOf(r.date)===state.year)&&(!state.community||r.community===state.community));}
+function renderEpiBrief(all,selected){
+ const dated=all.filter(r=>r.date).sort((a,b)=>a.date.localeCompare(b.date));
+ const last=dated.at(-1),lastMonth=last?monthOf(last.date):null;
+ if(!lastMonth){$("#epi-brief-content").innerHTML='<p>Недостатньо датованих записів для автоматичного аналізу.</p>';return;}
+ const selectedYear=state.year?Number(state.year):Number(lastMonth.slice(0,4)),latestYear=Number(lastMonth.slice(0,4));
+ const selectedRows=all.filter(r=>r.date&&Number(r.date.slice(0,4))===selectedYear);
+ const monthSet=selectedYear===latestYear?new Set(dated.filter(r=>r.date.startsWith(String(selectedYear))).map(r=>r.date.slice(5,7))):null;
+ const prev=all.filter(r=>r.date&&Number(r.date.slice(0,4))===selectedYear-1&&(!monthSet||monthSet.has(r.date.slice(5,7))));
+ const yoy=prev.length?((selectedRows.length-prev.length)/prev.length*100):null;
+ const monthly=new Map();dated.forEach(r=>{const m=monthOf(r.date);monthly.set(m,(monthly.get(m)||0)+1);});
+ const months=[...monthly.keys()].sort(),current=months.at(-1),prevMonth=current?addMonth(current,-1):null;
+ const currCount=current?monthly.get(current):0,prevCount=prevMonth?monthly.get(prevMonth):0;
+ const last12=current?Array.from({length:12},(_,i)=>{const d=new Date(Number(current.slice(0,4)),Number(current.slice(5,7))-1-(11-i),1);return (monthly.get(d.toISOString().slice(0,7))||0);}):[];
+ const slope=regressionSlope(last12);
+ const byCommunity=new Map();selected.forEach(r=>{if(r.community)byCommunity.set(r.community,(byCommunity.get(r.community)||0)+1);});
+ const top=[...byCommunity].sort((a,b)=>b[1]-a[1]).slice(0,3);
+ const ageGroups=[{name:"0–17",min:0,max:17},{name:"18–39",min:18,max:39},{name:"40–59",min:40,max:59},{name:"60+",min:60,max:200}].map(g=>({...g,n:selected.filter(r=>r.age!=null&&r.age>=g.min&&r.age<=g.max).length})).sort((a,b)=>b.n-a.n);
+ const pct=n=>n==null?"не розраховано":(n>0?"+":"")+n.toFixed(1).replace(".",",")+"%";
+ const lines=[
+  `<p><b>Період аналізу:</b> ${selectedYear}. У вибірці ${fmt(selected.length)} записів із остаточним діагнозом «Хвороба Лайма».</p>`,
+  `<p><b>Рік до року:</b> ${prev.length?(` ${fmt(selectedRows.length)} проти ${fmt(prev.length)} за ${selectedYear-1} рік — ${pct(yoy)}.`):"немає повної бази для порівняння з попереднім роком."} ${selectedYear===latestYear?"Для неповного року порівняння обмежене місяцями, наявними у поточному наборі.":""}</p>`,
+  `<p><b>Останній місяць у джерелі:</b> ${current||"—"} — ${fmt(currCount)} випадків; попередній місяць — ${fmt(prevCount)}. ${prevCount?("Зміна: "+pct((currCount-prevCount)/prevCount*100)+"."):"Відсоткову зміну не розраховано через відсутню або нульову базу."}</p>`,
+  `<p><b>Короткостроковий тренд:</b> ${slope==null?"недостатньо даних для оцінювання.":(slope>0?"зростання":slope<0?"зниження":"стабільність")+ " за останні 12 місяців; лінійний нахил "+(slope>0?"+":"")+fmt(slope)+" випадку/місяць."}</p>`,
+  `<p><b>Територіальна структура:</b> ${top.length?top.map(([n,v])=>esc(n)+" — "+fmt(v)).join("; "):"територіальні дані не заповнені."}</p>`,
+  `<p><b>Вікова структура:</b> ${ageGroups[0]?.n?("найчисельніша група "+ageGroups[0].name+" років — "+fmt(ageGroups[0].n)+" випадків."):"недостатньо заповнених даних про вік."}</p>`,
+  `<p class="muted">Це описова аналітика реєстру. Кількість записів не є показником захворюваності на 100 тис. населення; тренд не слід трактувати як причинний зв’язок або офіційний прогноз.</p>`
+ ];
+ $("#epi-brief-content").innerHTML=lines.join("");
+}
+function addMonth(ym,offset){const d=new Date(Number(ym.slice(0,4)),Number(ym.slice(5,7))-1+offset,1);return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0");}
+function regressionSlope(values,years=values.map((_,i)=>i)){if(values.length<3||values.length!==years.length)return null;const mx=years.reduce((a,b)=>a+b,0)/years.length,my=values.reduce((a,b)=>a+b,0)/values.length;const den=years.reduce((a,x)=>a+(x-mx)**2,0);return den?values.reduce((a,y,i)=>a+(years[i]-mx)*(y-my),0)/den:null;}
+function seasonalForecast(rows,horizon=6){
+ const counts=new Map();rows.forEach(r=>{if(r.date){const m=monthOf(r.date);counts.set(m,(counts.get(m)||0)+1);}});
+ const last=[...counts.keys()].sort().at(-1);if(!last)return[];
+ const firstYear=Math.min(...[...counts.keys()].map(m=>Number(m.slice(0,4)))),out=[];
+ for(let k=1;k<=horizon;k++){const ym=addMonth(last,k),y=Number(ym.slice(0,4)),mm=ym.slice(5,7),hist=[];
+  for(let yy=firstYear;yy<y;yy++){const key=yy+"-"+mm;if(key<=last)hist.push(counts.get(key)||0);}
+  if(hist.length<2)continue;
+  const mean=hist.reduce((a,b)=>a+b,0)/hist.length,variance=hist.reduce((a,b)=>a+(b-mean)**2,0)/(hist.length-1),se=Math.sqrt(mean+variance);
+  out.push({month:ym,forecast:+mean.toFixed(1),lo:+Math.max(0,mean-1.96*se).toFixed(1),hi:+(mean+1.96*se).toFixed(1)});
+ }
+ return out;
+}
+function linearProjection(rows,field,target,window){const points=rows.filter(r=>r[field]!=null&&Number.isFinite(r[field])).sort((a,b)=>a.year-b.year).slice(-window);if(points.length<(window===15?5:3))return null;const slope=regressionSlope(points.map(r=>r[field]),points.map(r=>r.year));if(slope==null)return null;const mx=points.reduce((a,r)=>a+r.year,0)/points.length,my=points.reduce((a,r)=>a+r[field],0)/points.length;const value=Math.max(0,my+slope*(target-mx));return field.toLowerCase().includes("cases")?Math.round(value):value;}
+function renderIncidenceForecast(all,window){
+ const valid=all.filter(r=>[r.ukraineCases,r.ukraineRate,r.oblastCases,r.oblastRate].some(v=>v!=null)).sort((a,b)=>a.year-b.year),base=valid.at(-1)?.year;
+ if(!base){$("#incidence-forecast-table").innerHTML='<p class="muted">Немає даних для розрахунку проєкції.</p>';return;}
+ const fields=[["ukraineCases","Випадки Україна"],["oblastCases","Випадки область"],["ukraineRate","На 100 тис. — Україна"],["oblastRate","На 100 тис. — область"]];
+ const rows=[1,2,3].map(k=>[base+k,...fields.map(([f])=>linearProjection(valid,f,base+k,window))]);
+ $("#incidence-forecast-table").innerHTML=table(["Рік",...fields.map(x=>x[1])],rows.map(r=>r.map((v,i)=>i?fmt(v):v)))+`<p class="muted">Метод: лінійна регресія за ${window} останніми доступними спостереженнями (мінімум ${window===15?5:3}). Прогноз не враховує зміни діагностики, реєстрації, чисельності населення та інших чинників.</p>`;
+}
 function renderCases(){
  const all=state.data.cases||[],rows=currentCases(),dated=rows.filter(r=>r.date),communities=[...new Set(rows.map(r=>r.community).filter(Boolean))];
  const months=new Map();dated.forEach(r=>{const m=monthOf(r.date);months.set(m,(months.get(m)||0)+1);});
@@ -19,12 +70,18 @@ function renderCases(){
  const lab=rows.filter(r=>r.labResult).length;
  $("#data-content").innerHTML=`<div class="page-head"><div><h3>${tabs.cases}</h3><p>Випадки з остаточним діагнозом «Хвороба Лайма». Відображаються лише знеособлені поля, придатні для агрегованого епідеміологічного аналізу.</p></div><span class="pill">Агреговані дані</span></div>
  <div class="kpi-grid">${kpi("Записів у вибірці",rows.length)}${kpi("Із визначеною датою",dated.length)}${kpi("Територіальних громад",communities.length)}${kpi("Із лабораторним результатом",lab)}</div>
- <div class="charts-grid">${card("Динаміка за місяцями","cases-month")}${card("Розподіл за громадами","cases-community")}${card("Вікова структура","cases-age")}${card("Лабораторний результат","cases-lab")}</div>
+ <section class="chart-card epi-brief"><h4 class="chart-title">Автоматичний епідеміологічний аналіз</h4><div id="epi-brief-content" class="brief-content"></div></section>
+ <div class="charts-grid">${card("Динаміка за місяцями","cases-month")}${card("Сезонний прогноз на 6 місяців","cases-forecast")}${card("Розподіл за громадами","cases-community")}${card("Вікова структура","cases-age")}${card("Лабораторний результат","cases-lab")}</div>
  <h4 class="table-title">Зведення за громадами</h4>${table(["Громада","Кількість"],[...byCommunity].sort((a,b)=>b[1]-a[1]).map(([k,v])=>[esc(k),fmt(v)]))}
  <p class="note">Кількість записів у реєстрі не слід автоматично трактувати як кількість підтверджених випадків за міжнародним визначенням. У цій панелі відбираються записи з остаточним діагнозом «Хвороба Лайма»; персональні ідентифікатори, адреси та дати народження не передаються в браузер.</p>`;
  destroyCharts();
+ renderEpiBrief(all,rows);
  const sorted=[...months].sort((a,b)=>a[0].localeCompare(b[0]));
  chart("cases-month","line",sorted.map(x=>x[0]),[{label:"Випадки",data:sorted.map(x=>x[1]),borderColor:"#368467",backgroundColor:"#368467"}]);
+ const forecast=seasonalForecast(all);
+ const actual=all.filter(r=>r.date).reduce((m,r)=>{const k=monthOf(r.date);m.set(k,(m.get(k)||0)+1);return m;},new Map());
+ const fLabels=[...new Set([...actual.keys(),...forecast.map(x=>x.month)])].sort();
+ chart("cases-forecast","line",fLabels,[{label:"Фактичні випадки",data:fLabels.map(x=>actual.has(x)?actual.get(x):null),borderColor:"#368467"},{label:"Очікуване значення",data:fLabels.map(x=>forecast.find(v=>v.month===x)?.forecast??null),borderColor:"#c27b4f",borderDash:[5,4]},{label:"Верхня межа 95%",data:fLabels.map(x=>forecast.find(v=>v.month===x)?.hi??null),borderColor:"#d7b18f",borderDash:[2,3],pointRadius:0},{label:"Нижня межа 95%",data:fLabels.map(x=>forecast.find(v=>v.month===x)?.lo??null),borderColor:"#d7b18f",borderDash:[2,3],pointRadius:0}]);
  const comm=[...byCommunity].sort((a,b)=>b[1]-a[1]).slice(0,12);
  chart("cases-community","bar",comm.map(x=>x[0]),[{label:"Випадки",data:comm.map(x=>x[1]),backgroundColor:"#4d9476"}],{indexAxis:"y",plugins:{legend:{display:false}}});
  chart("cases-age","doughnut",Object.keys(ages),[{data:Object.values(ages),backgroundColor:["#4d9476","#76a99a","#e1b45d","#d58a61","#a65e56","#d8dfda"]}],{plugins:{legend:{position:"bottom"}}});
@@ -37,10 +94,13 @@ function renderIncidence(){
  const last=rows.at(-1),years=rows.map(r=>r.year);
  $("#data-content").innerHTML=`<div class="page-head"><div><h3>${tabs.incidence}</h3><p>Річна динаміка захворюваності в Україні та Тернопільській області, а також кількості досліджених кліщів і частки інфікованих.</p></div><span class="pill">Річні показники</span></div>
  <div class="kpi-grid">${kpi("Випадки в області · останній рік",last?.oblastCases)}${kpi("Показник в області на 100 тис.",last?.oblastRate)}${kpi("Випадки в Україні · останній рік",last?.ukraineCases)}${kpi("Досліджено кліщів · останній рік",last?.tickCount)}</div>
+ <section class="chart-card"><div class="forecast-heading"><div><h4 class="chart-title">Лінійна проєкція на 3 роки</h4><p class="chart-subtitle">Окрема екстраполяція кількості випадків і показника на 100 тис. населення; не є офіційним прогнозом.</p></div><select id="forecast-window" aria-label="Період для тренду"><option value="5">Останні 5 років</option><option value="15">Останні 15 років</option></select></div><div id="incidence-forecast-table"></div></section>
  <div class="charts-grid">${card("Зареєстровані випадки: Україна та область","inc-cases")}${card("Захворюваність на 100 тис. населення","inc-rate")}${card("Кількість досліджених кліщів","inc-ticks")}${card("Частка інфікованих кліщів, %","inc-infected")}</div>
  <h4 class="table-title">Річні значення джерела</h4>${table(["Рік","Україна: випадки","Україна: на 100 тис.","Область: випадки","Область: на 100 тис.","Досліджено кліщів","Інфіковані, %"],rows.map(r=>[r.year,fmt(r.ukraineCases),fmt(r.ukraineRate),fmt(r.oblastCases),fmt(r.oblastRate),fmt(r.tickCount),fmt(r.infectedTicksPct)]))}
  <p class="note">Річні значення відображаються без перерахунку вихідних показників. Відсоткова зміна чисельності досліджених кліщів і частки інфікованих кліщів — різні метрики; частку не слід ототожнювати з абсолютною кількістю.</p>`;
  destroyCharts();
+ renderIncidenceForecast(state.data.incidence||[],5);
+ $("#forecast-window")?.addEventListener("change",e=>renderIncidenceForecast(state.data.incidence||[],Number(e.target.value)));
  chart("inc-cases","line",years,[{label:"Україна",data:rows.map(r=>r.ukraineCases),borderColor:"#477b9b"},{label:"Тернопільська область",data:rows.map(r=>r.oblastCases),borderColor:"#3c8a68"}]);
  chart("inc-rate","line",years,[{label:"Україна",data:rows.map(r=>r.ukraineRate),borderColor:"#477b9b"},{label:"Тернопільська область",data:rows.map(r=>r.oblastRate),borderColor:"#3c8a68"}]);
  chart("inc-ticks","bar",years,[{label:"Досліджено кліщів",data:rows.map(r=>r.tickCount),backgroundColor:"#6b9d86"}],{plugins:{legend:{display:false}}});
