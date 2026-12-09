@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite dev",
-    "build": "vite build",
+    "build": "bash scripts/cloudflare-preflight.sh && vite build",
     "build:dev": "vite build --mode development",
     "preview": "vite preview",
     "lint": "eslint .",
@@ -13,7 +13,8 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "deploy": "bunx wrangler@4 deploy",
-    "deploy:dry-run": "bunx wrangler@4 deploy --dry-run --outdir .wrangler-dry-run"
+    "deploy:dry-run": "bunx wrangler@4 deploy --dry-run --outdir .wrangler-dry-run",
+    "cloudflare:preflight": "bash scripts/cloudflare-preflight.sh"
   },
   "overrides": {
     "rolldown": "1.2.1",
