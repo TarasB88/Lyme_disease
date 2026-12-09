@@ -1,4 +1,4 @@
-import * as XLSX from "xlsx";
+import { parseCsvRows } from "./csv";
 import { parseBiotopeSheet, type BiotopeRecord } from "./tick-map";
 import { parseTickWorkbook, type TickData } from "./ticks";
 
@@ -32,15 +32,9 @@ async function loadSheet(sourceUrl: string, label: string): Promise<unknown[][]>
   if (/^\s*<!doctype html|^\s*<html/i.test(csv)) {
     throw new Error(`Tick data source (${label}) did not return CSV; check Google Sheets link access`);
   }
-  const workbook = XLSX.read(csv, { type: "string", raw: true, cellDates: false });
-  const firstSheetName = workbook.SheetNames[0];
-  const sheet = firstSheetName ? workbook.Sheets[firstSheetName] : undefined;
-  if (!sheet) throw new Error(`Tick data source (${label}) returned an empty worksheet`);
-  return XLSX.utils.sheet_to_json<unknown[]>(sheet, {
-    header: 1,
-    defval: null,
-    raw: true,
-  });
+  const rows = parseCsvRows(csv);
+  if (!rows.length) throw new Error(`Tick data source (${label}) returned an empty worksheet`);
+  return rows;
 }
 
 export async function loadTickData(): Promise<TickData> {
