@@ -141,3 +141,50 @@ export function selectCaseMode(rows: EnrichedCase[], mode: CaseMode = "valid"): 
   if (mode === "rejected") return rows.filter(r => r.classificationGroup === "Відхилений");
   return rows;
 }
+
+export type CaseDashboardPayload = {
+  records: EnrichedCase[];
+  metrics: {
+    total: number;
+    valid: number;
+    geoMatched: number;
+    withoutGeo: number;
+    byYear: { year: number; total: number; valid: number }[];
+    byDistrict: { name: string; total: number }[];
+    byCommunity: { name: string; total: number }[];
+    byClassification: { name: string; total: number }[];
+  };
+};
+
+export function buildCaseDashboardPayload(allRows: EnrichedCase[], mode: CaseMode = "valid"): CaseDashboardPayload {
+  const records = selectCaseMode(allRows, mode);
+  const countBy = (key: (r: EnrichedCase) => string) => {
+    const counts = new Map<string, number>();
+    for (const row of records) {
+      const value = key(row) || "Не визначено";
+      counts.set(value, (counts.get(value) ?? 0) + 1);
+    }
+    return [...counts].map(([name, total]) => ({ name, total })).sort((a, b) => b.total - a.total);
+  };
+  const years = new Map<number, { year: number; total: number; valid: number }>();
+  for (const row of allRows) {
+    if (row.reportYear == null) continue;
+    const item = years.get(row.reportYear) ?? { year: row.reportYear, total: 0, valid: 0 };
+    item.total++;
+    if (row.isValidCase) item.valid++;
+    years.set(row.reportYear, item);
+  }
+  return {
+    records,
+    metrics: {
+      total: records.length,
+      valid: records.filter(r => r.isValidCase).length,
+      geoMatched: records.filter(r => r.geoMatched).length,
+      withoutGeo: records.filter(r => !r.geoMatched).length,
+      byYear: [...years.values()].sort((a, b) => a.year - b.year),
+      byDistrict: countBy(r => r.district ?? ""),
+      byCommunity: countBy(r => r.community ?? ""),
+      byClassification: countBy(r => r.classificationGroup),
+    },
+  };
+}
