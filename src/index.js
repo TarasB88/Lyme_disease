@@ -47,7 +47,7 @@ async function csvGrid(gid) {
   return sh ? XLSX.utils.sheet_to_json(sh, { header: 1, defval: null, raw: true }) : [];
 }
 async function casesAndIndicators() {
-  const wb = await workbookFromUrl(CASES_URL);
+  const wb = await loadCaseWorkbook();
   const casesSheet = wb.Sheets["Випадки"];
   const indicatorSheet = wb.Sheets["Індикаторні"];
   const cases = casesSheet ? XLSX.utils.sheet_to_json(casesSheet, { defval: null }).flatMap(row => {
@@ -83,7 +83,7 @@ function parseIndicators(grid) {
   }
   return out;
 }
-function parseIncidence(grid) {
+let caseWorkbookPromise = null;\nlet caseWorkbookExpires = 0;\nasync function loadCaseWorkbook() {\n  if (caseWorkbookPromise && Date.now() < caseWorkbookExpires) return caseWorkbookPromise;\n  caseWorkbookExpires = Date.now() + 180000;\n  caseWorkbookPromise = workbookFromUrl(CASES_URL).catch(error => { caseWorkbookPromise = null; caseWorkbookExpires = 0; throw error; });\n  return caseWorkbookPromise;\n}\nfunction parseIncidence(grid) {
   const map=new Map();
   for(const row of grid){const y=year(row[2]);if(!y)continue;const v=i=>num(row[i]);const vals=[0,1,3,4,5,6,7,8,9,10,11,12].map(v);if(vals.every(x=>x==null))continue;
     const item={year:y,ukrainePopulationThousands:v(0),oblastPopulation:v(1),ukraineCases:v(3),ukraineRate:v(4),ukraineChangePct:v(5),oblastCases:v(6),oblastRate:v(7),oblastChangePct:v(8),tickCount:v(9),tickCountChangePct:v(10),infectedTicksPct:v(11),infectedTicksChangePct:v(12)};
@@ -112,7 +112,7 @@ function parseBiotopes(grid) {
     if(a!=null&&(a < 44||a > 55 || b < 20||b > 35)){a=null;b=null;}
     return [{id:String(i+1),name:(name>=0?vals[name]:"")||vals.find(Boolean)||"Біотоп",habitat:hab>=0?vals[hab]||null:null,locality:(loc>=0?vals[loc]:"")||null,settlement:sett>=0?vals[sett]||null:null,community:comm>=0?vals[comm]||null:null,date:date>=0?vals[date]||null:null,latitude:a,longitude:b}];});
 }
-async function getPayload(name) {
+const payloadCache = new Map();\nasync function getPayload(name) {\n  const cached = payloadCache.get(name);\n  if (cached && Date.now() - cached.time < 60000) return cached.data;\n  let data;
   if(name==="cases"||name==="indicators"){const d=await casesAndIndicators();return name==="cases"?d.cases:d.indicators;}
   if(name==="incidence")return parseIncidence(await csvGrid(GIDS.incidence));
   if(name==="ticks"){const [b,a]=await Promise.all([csvGrid(GIDS.bites),csvGrid(GIDS.activity)]);return parseTicks(b,a);}
