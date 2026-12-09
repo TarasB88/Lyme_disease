@@ -75,11 +75,11 @@ function renderCases(){
  <h4 class="table-title">Зведення за громадами</h4>${table(["Громада","Кількість"],[...byCommunity].sort((a,b)=>b[1]-a[1]).map(([k,v])=>[esc(k),fmt(v)]))}
  <p class="note">Кількість записів у реєстрі не слід автоматично трактувати як кількість підтверджених випадків за міжнародним визначенням. У цій панелі відбираються записи з остаточним діагнозом «Хвороба Лайма»; персональні ідентифікатори, адреси та дати народження не передаються в браузер.</p>`;
  destroyCharts();
- renderEpiBrief(all,rows);
+ const scopedAll=all.filter(r=>!state.community||r.community===state.community);renderEpiBrief(scopedAll,rows);
  const sorted=[...months].sort((a,b)=>a[0].localeCompare(b[0]));
  chart("cases-month","line",sorted.map(x=>x[0]),[{label:"Випадки",data:sorted.map(x=>x[1]),borderColor:"#368467",backgroundColor:"#368467"}]);
- const forecast=seasonalForecast(all);
- const actual=all.filter(r=>r.date).reduce((m,r)=>{const k=monthOf(r.date);m.set(k,(m.get(k)||0)+1);return m;},new Map());
+ const forecast=seasonalForecast(scopedAll);
+ const actual=scopedAll.filter(r=>r.date).reduce((m,r)=>{const k=monthOf(r.date);m.set(k,(m.get(k)||0)+1);return m;},new Map());
  const fLabels=[...new Set([...actual.keys(),...forecast.map(x=>x.month)])].sort();
  chart("cases-forecast","line",fLabels,[{label:"Фактичні випадки",data:fLabels.map(x=>actual.has(x)?actual.get(x):null),borderColor:"#368467"},{label:"Очікуване значення",data:fLabels.map(x=>forecast.find(v=>v.month===x)?.forecast??null),borderColor:"#c27b4f",borderDash:[5,4]},{label:"Верхня межа 95%",data:fLabels.map(x=>forecast.find(v=>v.month===x)?.hi??null),borderColor:"#d7b18f",borderDash:[2,3],pointRadius:0},{label:"Нижня межа 95%",data:fLabels.map(x=>forecast.find(v=>v.month===x)?.lo??null),borderColor:"#d7b18f",borderDash:[2,3],pointRadius:0}]);
  const comm=[...byCommunity].sort((a,b)=>b[1]-a[1]).slice(0,12);
@@ -124,7 +124,7 @@ function renderActivity(){
  $("#data-content").innerHTML=`<div class="page-head"><div><h3>${tabs.activity}</h3><p>Початок і завершення сезонної активності, тривалість сезону та просторовий розподіл зареєстрованих біотопів.</p></div><span class="pill">${mapped.length} точок із координатами</span></div>
  <div class="kpi-grid">${kpi("Років спостереження",activity.length)}${kpi("Біотопів у реєстрі",bio.length)}${kpi("Біотопів із координатами",mapped.length)}${kpi("Громад у реєстрі",new Set(bio.map(r=>r.community).filter(Boolean)).size)}</div>
  <div class="charts-grid">${card("Тривалість сезону активності, днів","activity-duration")}${card("Початок і завершення сезону","activity-period")}</div>
- <section class="map-card"><h4>Інтерактивна карта біотопів кліщів</h4><div class="map-controls"><label><input type="checkbox" id="show-points" checked> Показати точки біотопів</label><label><input type="checkbox" id="cluster-toggle"> Кластеризація точок (групування)</label></div><div id="biotope-map" class="map"></div><p class="map-legend">Точки відображають записи з валідними координатами. Записи без координат зберігаються в загальному підрахунку та таблиці.</p></section>
+ <section class="map-card"><h4>Інтерактивна карта біотопів кліщів</h4><div class="map-controls"><label><input type="checkbox" id="show-points" checked> Показати точки біотопів</label></div><div id="biotope-map" class="map"></div><p class="map-legend">Точки відображають записи з валідними координатами. Записи без координат зберігаються в загальному підрахунку та таблиці.</p></section>
  <h4 class="table-title">Річні показники активності</h4>${table(["Рік","Перша реєстрація","Остання реєстрація","Тривалість, днів"],activity.map(r=>[r.year,esc(r.firstAttackDate||"—"),esc(r.lastAttackDate||"—"),fmt(r.seasonDays)]))}
  <h4 class="table-title">Біотопи за громадами</h4>${table(["Назва біотопу","Тип","Населений пункт","Громада","Дата","Координати"],bio.map(r=>[esc(r.name),esc(r.habitat||"—"),esc(r.settlement||"—"),esc(r.community||"—"),esc(r.date||"—"),r.latitude!=null?`${r.latitude.toFixed(5)}, ${r.longitude.toFixed(5)}`:"—"]))}`;
  destroyCharts();
@@ -141,6 +141,7 @@ function initMap(points){
  fetch("/ternopil-reference.geojson").then(r=>r.ok?r.json():null).then(g=>{if(g)L.geoJSON(g,{style:{color:"#477b68",weight:1.2,fillColor:"#9bb9a6",fillOpacity:.05}}).addTo(state.map);}).catch(()=>{});
  state.markers=L.layerGroup().addTo(state.map);
  points.forEach(r=>L.circleMarker([r.latitude,r.longitude],{radius:5,color:"#1d624a",weight:1,fillColor:"#4d9476",fillOpacity:.8}).bindPopup(`<b>${esc(r.name)}</b><br>${esc(r.habitat||"")}<br>${esc(r.settlement||"")} · ${esc(r.community||"")}<br>${esc(r.date||"")}`).addTo(state.markers));
+ if(points.length){const bounds=L.latLngBounds(points.map(r=>[r.latitude,r.longitude]));if(bounds.isValid())state.map.fitBounds(bounds.pad(.12));}
  $("#show-points")?.addEventListener("change",e=>{if(e.target.checked)state.map.addLayer(state.markers);else state.map.removeLayer(state.markers);});
  setTimeout(()=>state.map.invalidateSize(),100);
 }
