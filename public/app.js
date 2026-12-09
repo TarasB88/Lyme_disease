@@ -15,7 +15,8 @@ function refreshCommunityOptions(){
  $("#community-filter").innerHTML='<option value="">Усі громади</option>'+values.map(v=>`<option value="${esc(v)}">${esc(v)}</option>`).join("");
  $("#community-filter").value=state.community;
 }
-function currentCases(){return (state.data.cases||[]).filter(r=>(!state.year||yearOf(r.date)===state.year)&&(!state.district||r.district===state.district)&&(!state.community||r.community===state.community)&&(!state.month||r.date?.slice(5,7)===state.month)&&(!state.age||ageGroup(r.age)===state.age));}\nfunction ageGroup(age){if(age==null||!Number.isFinite(Number(age)))return "";const n=Number(age);return n<18?"0-17":n<40?"18-39":n<60?"40-59":"60+";}
+function currentCases(){return (state.data.cases||[]).filter(r=>(!state.year||yearOf(r.date)===state.year)&&(!state.district||r.district===state.district)&&(!state.community||r.community===state.community)&&(!state.month||r.date?.slice(5,7)===state.month)&&(!state.age||ageGroup(r.age)===state.age));}
+function ageGroup(age){if(age==null||!Number.isFinite(Number(age)))return "";const n=Number(age);return n<18?"0-17":n<40?"18-39":n<60?"40-59":"60+";}
 async function renderCaseMap(all){
  const host=$("#case-map-svg");if(!host)return;
  if(!state.geo){try{const res=await fetch("/ternopil-reference.geojson");if(!res.ok)throw new Error();state.geo=await res.json();}catch{host.innerHTML='<div class="empty-note">Не вдалося завантажити геометрію районів і громад.</div>';return;}}
