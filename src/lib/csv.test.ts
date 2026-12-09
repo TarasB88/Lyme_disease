@@ -12,7 +12,7 @@ describe("CSV parsing", () => {
   });
 
   it("handles quoted fields split across stream chunks", async () => {
-    const chunks = ['name,notes\r\n"A,', ' B","He said "', '"yes"', '"\r\n'];
+    const chunks = ['name,notes\r\n"A,', ' B","He said "', '"yes"', '""\r\n'];
     const stream = new ReadableStream<Uint8Array>({
       start(controller) {
         const encoder = new TextEncoder();
