@@ -1,4 +1,4 @@
-import * as XLSX from "xlsx";
+import { parseCsvRows } from "./csv";
 import { parseIncidenceSheet, type IncidenceYear } from "./incidence";
 
 const SPREADSHEET_ID = "1MAf4zhI47uwgBPvr1rmgO5XxudPkDeHSLLes3p-uTII";
@@ -12,9 +12,7 @@ export async function loadIncidenceData(): Promise<IncidenceYear[]> {
   if (!response.ok) throw new Error(`Incidence source fetch failed [${response.status}]`);
   const csv = await response.text();
   if (/^\s*<!doctype html|^\s*<html/i.test(csv)) throw new Error("Google Sheets did not return CSV; check worksheet sharing");
-  const workbook = XLSX.read(csv, { type: "string", raw: true });
-  const name = workbook.SheetNames[0];
-  const sheet = name ? workbook.Sheets[name] : undefined;
-  if (!sheet) throw new Error("Incidence worksheet is empty");
-  return parseIncidenceSheet(XLSX.utils.sheet_to_json<unknown[]>(sheet, { header: 1, defval: null, raw: true }));
+  const rows = parseCsvRows(csv);
+  if (!rows.length) throw new Error("Incidence worksheet is empty");
+  return parseIncidenceSheet(rows);
 }
