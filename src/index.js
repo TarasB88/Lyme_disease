@@ -83,7 +83,15 @@ function parseIndicators(grid) {
   }
   return out;
 }
-let caseWorkbookPromise = null;\nlet caseWorkbookExpires = 0;\nasync function loadCaseWorkbook() {\n  if (caseWorkbookPromise && Date.now() < caseWorkbookExpires) return caseWorkbookPromise;\n  caseWorkbookExpires = Date.now() + 180000;\n  caseWorkbookPromise = workbookFromUrl(CASES_URL).catch(error => { caseWorkbookPromise = null; caseWorkbookExpires = 0; throw error; });\n  return caseWorkbookPromise;\n}\nfunction parseIncidence(grid) {
+let caseWorkbookPromise = null;
+let caseWorkbookExpires = 0;
+async function loadCaseWorkbook() {
+  if (caseWorkbookPromise && Date.now() < caseWorkbookExpires) return caseWorkbookPromise;
+  caseWorkbookExpires = Date.now() + 180000;
+  caseWorkbookPromise = workbookFromUrl(CASES_URL).catch(error => { caseWorkbookPromise = null; caseWorkbookExpires = 0; throw error; });
+  return caseWorkbookPromise;
+}
+function parseIncidence(grid) {
   const map=new Map();
   for(const row of grid){const y=year(row[2]);if(!y)continue;const v=i=>num(row[i]);const vals=[0,1,3,4,5,6,7,8,9,10,11,12].map(v);if(vals.every(x=>x==null))continue;
     const item={year:y,ukrainePopulationThousands:v(0),oblastPopulation:v(1),ukraineCases:v(3),ukraineRate:v(4),ukraineChangePct:v(5),oblastCases:v(6),oblastRate:v(7),oblastChangePct:v(8),tickCount:v(9),tickCountChangePct:v(10),infectedTicksPct:v(11),infectedTicksChangePct:v(12)};
