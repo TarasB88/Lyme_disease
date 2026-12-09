@@ -3,7 +3,7 @@ import { residenceType, type CaseRecord } from "./cases";
 function normalizedHeader(value: string): string {
   return value.toLocaleLowerCase("uk")
     .normalize("NFD")
-    .replace(/\\p{Diacritic}/gu, "")
+    .replace(/\p{Diacritic}/gu, "")
     .replace(/[’'"]/g, "")
     .replace(/[^a-zа-яіїєґ0-9]+/gu, " ")
     .trim();
@@ -23,7 +23,7 @@ function field(row: Record<string, unknown>, aliases: string[]): unknown {
 }
 
 function validIsoDate(candidate: string): string | null {
-  const match = candidate.match(/^(\\d{4})-(\\d{1,2})-(\\d{1,2})$/);
+  const match = candidate.match(/^(\d{4})-(\d{1,2})-(\d{1,2})$/);
   if (!match) return null;
   const year = Number(match[1]), month = Number(match[2]), day = Number(match[3]);
   const d = new Date(Date.UTC(year, month - 1, day));
@@ -49,17 +49,17 @@ export function parseCaseDate(value: unknown): string | null {
   const raw = value.trim();
   if (!raw) return null;
 
-  const isoPrefix = raw.match(/^(\\d{4}-\\d{1,2}-\\d{1,2})(?:[T ]|$)/);
+  const isoPrefix = raw.match(/^(\d{4}-\d{1,2}-\d{1,2})(?:[T ]|$)/);
   if (isoPrefix) return validIsoDate(isoPrefix[1]);
 
-  const local = raw.match(/^(\\d{1,2})[.\\/-](\\d{1,2})[.\\/-](\\d{4})$/);
+  const local = raw.match(/^(\d{1,2})[.\/-](\d{1,2})[.\/-](\d{4})$/);
   if (local) return validIsoDate(`${local[3]}-${local[2]}-${local[1]}`);
 
-  const us = raw.match(/^(\\d{1,2})[\\/](\\d{1,2})[\\/](\\d{4})$/);
+  const us = raw.match(/^(\d{1,2})[\/](\d{1,2})[\/](\d{4})$/);
   if (us) return validIsoDate(`${us[3]}-${us[1]}-${us[2]}`);
 
   // Numeric serials may be exported as text by Google Sheets.
-  if (/^\\d{5}(?:\\.\\d+)?$/.test(raw)) return parseCaseDate(Number(raw));
+  if (/^\d{5}(?:\.\d+)?$/.test(raw)) return parseCaseDate(Number(raw));
   return null;
 }
 
