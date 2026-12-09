@@ -24,7 +24,19 @@ bun run test
 bun run build
 ```
 
-## Публікація в Cloudflare
+## Налаштування Cloudflare Workers Builds
+
+Цей застосунок призначений для **Cloudflare Workers**, а не для Cloudflare Pages Static Assets. Налаштування Git/CI зберігаються в Cloudflare, окремо від `wrangler.toml`.
+
+У Workers & Pages → потрібний Worker → Settings → Build перевірте:
+- Repository: `TarasB88/Lyme_disease`
+- Production branch: `main`
+- Root directory: `/` (корінь репозиторію; не `public`, `src` чи інша підпапка)
+- Build command: `bun run build`
+- Deploy command: `bun run deploy`
+
+Скрипт `build` спочатку запускає `scripts/cloudflare-preflight.sh`. У логах має з'явитися рядок `[cloudflare-preflight] package: lyme-disease-dashboard`. Якщо його немає, Cloudflare збирає не цей корінь/manifest або не актуальну гілку.
+
 Wrangler використовує Nitro Worker `.output/server/index.mjs` і статичні ресурси з `.output/public`.
 ```bash
 bun install --frozen-lockfile
