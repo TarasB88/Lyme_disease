@@ -118,7 +118,7 @@ function parseBiotopes(grid) {
   return grid.slice(hi+1).flatMap((r,i)=>{const vals=r.map(text);if(!vals.some(Boolean))return[];let a=lat>=0?num(r[lat]):null,b=lon>=0?num(r[lon]):null;if((a==null||b==null)&&pair>=0){const m=text(r[pair]).match(/[+-]?\d{1,3}(?:[.,]\d+)?/g)||[];if(m.length>=2){a=Number(m[0].replace(",","."));b=Number(m[1].replace(",","."));}}
     if(a!=null&&b!=null&&a>=20&&a<=35&&b>=44&&b<=55)[a,b]=[b,a];
     if(a!=null&&(a < 44||a > 55 || b < 20||b > 35)){a=null;b=null;}
-    return [{id:String(i+1),name:(name>=0?vals[name]:"")||vals.find(Boolean)||"Біотоп",habitat:hab>=0?vals[hab]||null:null,locality:(loc>=0?vals[loc]:"")||null,settlement:sett>=0?vals[sett]||null:null,community:comm>=0?vals[comm]||null:null,date:date>=0?vals[date]||null:null,latitude:a,longitude:b}];});
+    return [{id:String(i+1),name:(name>=0?vals[name]:"")||vals.find(Boolean)||"Біотоп",habitat:hab>=0?vals[hab]||null:null,locality:(loc>=0?vals[loc]:"")||null,settlement:sett>=0?vals[sett]||null:null,community:comm>=0?vals[comm]||null:null,date:date>=0?vals[date]||null:null,notes:notes>=0?vals[notes]||null:null,latitude:a,longitude:b}];});
 }
 const payloadCache = new Map();
 const pendingPayloads = new Map();
