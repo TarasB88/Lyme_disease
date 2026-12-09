@@ -1,5 +1,5 @@
 import type { EnrichedCase, CaseMode } from "./lyme-data";
-import { buildGeoIndex, selectCaseMode, transformCaseRows } from "./lyme-data";
+import { buildCaseDashboardPayload, buildGeoIndex, type CaseDashboardPayload, transformCaseRows } from "./lyme-data";
 import { parseIndicators } from "./indicators";
 
 const WORKBOOK_XLSX_URL =
@@ -37,12 +37,12 @@ async function loadAllCases(): Promise<EnrichedCase[]> {
 }
 
 /** Cache only validated, allowlisted records; raw IDs and source rows are never returned. */
-export async function loadCases(mode: CaseMode = "valid", forceRefresh = false): Promise<EnrichedCase[]> {
+export async function loadCases(mode: CaseMode = "valid", forceRefresh = false): Promise<CaseDashboardPayload> {
   const now = Date.now();
   if (!forceRefresh && casesCache && casesCache.expiresAt > now) {
-    return selectCaseMode(casesCache.data, mode);
+    return buildCaseDashboardPayload(casesCache.data, mode);
   }
-  if (!forceRefresh && casesInFlight) return selectCaseMode(await casesInFlight, mode);
+  if (!forceRefresh && casesInFlight) return buildCaseDashboardPayload(await casesInFlight, mode);
 
   casesInFlight = loadAllCases()
     .then((data) => {
@@ -51,7 +51,7 @@ export async function loadCases(mode: CaseMode = "valid", forceRefresh = false):
     })
     .finally(() => { casesInFlight = undefined; });
 
-  return selectCaseMode(await casesInFlight, mode);
+  return buildCaseDashboardPayload(await casesInFlight, mode);
 }
 
 export async function loadIndicators() {
