@@ -52,7 +52,7 @@ export function parseCaseDate(value: unknown): string | null {
   const isoPrefix = raw.match(/^(\d{4}-\d{1,2}-\d{1,2})(?:[T ]|$)/);
   if (isoPrefix) return validIsoDate(isoPrefix[1]);
 
-  const local = raw.match(/^(\d{1,2})[.\/-](\d{1,2})[.\/-](\d{4})$/);
+  const local = raw.match(/^(\d{1,2})[.\/-](\d{1,2})[.\/-](\d{4})(?:[ T,].*)?$/);
   if (local) return validIsoDate(`${local[3]}-${local[2]}-${local[1]}`);
 
   const us = raw.match(/^(\d{1,2})[\/](\d{1,2})[\/](\d{4})$/);
@@ -97,9 +97,17 @@ export function createFinalDiagnosisCaseParser(headers: string[]) {
     return -1;
   };
 
+  const dateAliases = ["Дата остаточного діагнозу", "Дата остаточного встановлення діагнозу"];
+  let dateIndex = column(dateAliases);
+  if (dateIndex < 0) {
+    dateIndex = normalizedHeaders.findIndex((header) =>
+      header.includes("дата") && header.includes("остаточн") && header.includes("діагноз"),
+    );
+  }
+
   const columns = [
     ["Остаточний діагноз", column(["Остаточний діагноз"])],
-    ["Дата остаточного діагнозу", column(["Дата остаточного діагнозу", "Дата остаточного встановлення діагнозу"])],
+    ["Дата остаточного діагнозу", dateIndex],
     ["Вік", column(["Вік"])],
     ["Район", column(["Район", "Назва району"])],
     ["ОТГ", column(["ОТГ", "ТГ", "Територіальна громада", "Назва громади", "Громада"])],
