@@ -78,6 +78,7 @@ function initMap(points){
  if(state.map){state.map.remove();state.map=null;}
  state.map=L.map("biotope-map").setView([49.45,25.6],8);
  L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",{maxZoom:18,attribution:"© OpenStreetMap"}).addTo(state.map);
+ fetch("/ternopil-reference.geojson").then(r=>r.ok?r.json():null).then(g=>{if(g)L.geoJSON(g,{style:{color:"#477b68",weight:1.2,fillColor:"#9bb9a6",fillOpacity:.05}}).addTo(state.map);}).catch(()=>{});
  state.markers=L.layerGroup().addTo(state.map);
  points.forEach(r=>L.circleMarker([r.latitude,r.longitude],{radius:5,color:"#1d624a",weight:1,fillColor:"#4d9476",fillOpacity:.8}).bindPopup(`<b>${esc(r.name)}</b><br>${esc(r.habitat||"")}<br>${esc(r.settlement||"")} · ${esc(r.community||"")}<br>${esc(r.date||"")}`).addTo(state.markers));
  $("#show-points")?.addEventListener("change",e=>{if(e.target.checked)state.map.addLayer(state.markers);else state.map.removeLayer(state.markers);});
