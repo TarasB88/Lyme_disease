@@ -126,7 +126,7 @@ function renderActivity(){
  <div class="charts-grid">${card("Тривалість сезону активності, днів","activity-duration")}${card("Початок і завершення сезону","activity-period")}</div>
  <section class="map-card"><h4>Інтерактивна карта біотопів кліщів</h4><div class="map-controls"><label><input type="checkbox" id="show-points" checked> Показати точки біотопів</label></div><div id="biotope-map" class="map"></div><p class="map-legend">Точки відображають записи з валідними координатами. Записи без координат зберігаються в загальному підрахунку та таблиці.</p></section>
  <h4 class="table-title">Річні показники активності</h4>${table(["Рік","Перша реєстрація","Остання реєстрація","Тривалість, днів"],activity.map(r=>[r.year,esc(r.firstAttackDate||"—"),esc(r.lastAttackDate||"—"),fmt(r.seasonDays)]))}
- <h4 class="table-title">Біотопи за громадами</h4>${table(["Назва біотопу","Тип","Населений пункт","Громада","Дата","Координати"],bio.map(r=>[esc(r.name),esc(r.habitat||"—"),esc(r.settlement||"—"),esc(r.community||"—"),esc(r.date||"—"),r.latitude!=null?`${r.latitude.toFixed(5)}, ${r.longitude.toFixed(5)}`:"—"]))}`;
+ <h4 class="table-title">Біотопи за громадами</h4>${table(["Назва біотопу","Тип","Населений пункт","Громада","Дата","Координати"],bio.map(r=>[esc(r.name),esc(r.habitat||"—"),esc(r.settlement||r.locality||"—"),esc(r.community||"—"),esc(r.date||"—"),r.latitude!=null?`${r.latitude.toFixed(5)}, ${r.longitude.toFixed(5)}`:"—"]))}`;
  destroyCharts();
  chart("activity-duration","bar",activity.map(r=>r.year),[{label:"Тривалість, днів",data:activity.map(r=>r.seasonDays),backgroundColor:"#4d9476"}],{plugins:{legend:{display:false}}});
  chart("activity-period","bar",activity.map(r=>r.year),[{label:"Початок сезону (день року)",data:activity.map(r=>dateOrdinal(r.firstAttackDate)),backgroundColor:"#477b9b"},{label:"Завершення сезону (день року)",data:activity.map(r=>dateOrdinal(r.lastAttackDate)),backgroundColor:"#c27b4f"}]);
@@ -140,7 +140,7 @@ function initMap(points){
  L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",{maxZoom:18,attribution:"© OpenStreetMap"}).addTo(state.map);
  fetch("/ternopil-reference.geojson").then(r=>r.ok?r.json():null).then(g=>{if(g)L.geoJSON(g,{style:{color:"#477b68",weight:1.2,fillColor:"#9bb9a6",fillOpacity:.05}}).addTo(state.map);}).catch(()=>{});
  state.markers=L.layerGroup().addTo(state.map);
- points.forEach(r=>L.circleMarker([r.latitude,r.longitude],{radius:5,color:"#1d624a",weight:1,fillColor:"#4d9476",fillOpacity:.8}).bindPopup(`<b>${esc(r.name)}</b><br>${esc(r.habitat||"")}<br>${esc(r.settlement||"")} · ${esc(r.community||"")}<br>${esc(r.date||"")}`).addTo(state.markers));
+ points.forEach(r=>L.circleMarker([r.latitude,r.longitude],{radius:5,color:"#1d624a",weight:1,fillColor:"#4d9476",fillOpacity:.8}).bindPopup(`<b>${esc(r.name)}</b><br>${esc(r.habitat||"")}<br>${esc(r.settlement||r.locality||"")} · ${esc(r.community||"")}<br>${esc(r.date||"")}`).addTo(state.markers));
  if(points.length){const bounds=L.latLngBounds(points.map(r=>[r.latitude,r.longitude]));if(bounds.isValid())state.map.fitBounds(bounds.pad(.12));}
  $("#show-points")?.addEventListener("change",e=>{if(e.target.checked)state.map.addLayer(state.markers);else state.map.removeLayer(state.markers);});
  setTimeout(()=>state.map.invalidateSize(),100);
@@ -151,12 +151,18 @@ function renderBites(){
  const byMonth=Array.from({length:12},(_,i)=>filtered.filter(r=>r.monthIndex===i).reduce((s,r)=>s+r.count,0));
  $("#data-content").innerHTML=`<div class="page-head"><div><h3>${tabs.bites}</h3><p>Місячна та річна динаміка звернень/повідомлень щодо присмоктування кліщів у Тернопільській області.</p></div><span class="pill">Звернення населення</span></div>
  <div class="kpi-grid">${kpi("Усього записів за вибраний рік",filtered.reduce((s,r)=>s+r.count,0))}${kpi("Років у джерелі",totals.length)}${kpi("Років із даними",new Set(filtered.map(r=>r.year)).size)}${kpi("Місяців у джерелі",new Set(filtered.map(r=>r.monthIndex)).size)}</div>
- <div class="charts-grid">${card("Річна кількість звернень","bites-years")}${card("Сезонний розподіл за місяцями","bites-months")}</div>
+ <div class="charts-grid">${card("Річна кількість звернень","bites-years")}${card("Сезонний розподіл за місяцями","bites-months")}${card("Сезонний профіль і багаторічне середнє","bites-profile")}</div>
  <h4 class="table-title">Місячні значення</h4>${table(["Рік","Місяць","Кількість"],filtered.map(r=>[r.year,esc(r.month),fmt(r.count)]))}
  <p class="note">Цей розділ відображає звернення/повідомлення про присмоктування кліщів, а не кількість інфікованих кліщів і не кількість випадків хвороби Лайма.</p>`;
  destroyCharts();
- chart("bites-years","bar",totals.filter(r=>!state.year||String(r.year)===state.year).map(r=>r.year),[{label:"Звернення",data:totals.filter(r=>!state.year||String(r.year)===state.year).map(r=>r.total),backgroundColor:"#4d9476"}],{plugins:{legend:{display:false}}});
+ chart("bites-years","line",totals.map(r=>r.year),[{label:"Звернення за рік",data:totals.map(r=>r.total),borderColor:"#368467",backgroundColor:"#368467"}],{plugins:{legend:{display:false}}});
  chart("bites-months","bar",["Січ","Лют","Бер","Кві","Тра","Чер","Лип","Сер","Вер","Жов","Лис","Гру"],[{label:"Звернення",data:byMonth,backgroundColor:"#6b9d86"}],{plugins:{legend:{display:false}}});
+ const monthLabels=["Січ","Лют","Бер","Кві","Тра","Чер","Лип","Сер","Вер","Жов","Лис","Гру"];
+ const means=monthLabels.map((_,i)=>{const v=rows.filter(r=>r.monthIndex===i).map(r=>r.count);return v.length?v.reduce((a,b)=>a+b,0)/v.length:null;});
+ const selectedMonthly=state.year?Array.from({length:12},(_,i)=>filtered.find(r=>r.monthIndex===i)?.count??null):Array(12).fill(null);
+ const annualTotals=totals.filter(r=>!state.year||String(r.year)===state.year).map(r=>r.total);
+ const annualMean=annualTotals.length?annualTotals.reduce((a,b)=>a+b,0)/annualTotals.length/12:null;
+ chart("bites-profile","line",monthLabels,[{label:state.year||"Вибраний рік",data:selectedMonthly,borderColor:"#c27b4f"},{label:"Середнє для календарного місяця",data:means,borderColor:"#368467"},{label:"Середньомісячний рівень за рік",data:Array(12).fill(annualMean),borderColor:"#477b9b",borderDash:[5,4],pointRadius:0}]);
 }
 function render(){state.charts.forEach(c=>c.destroy());state.charts=[];$("#community-filter-wrap").hidden=state.tab!=="cases";if(state.tab==="cases")renderCases();if(state.tab==="incidence")renderIncidence();if(state.tab==="indicators")renderIndicators();if(state.tab==="activity")renderActivity();if(state.tab==="bites")renderBites();}
 function setFilters(){
