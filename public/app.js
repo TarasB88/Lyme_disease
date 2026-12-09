@@ -21,7 +21,7 @@ function renderEpiBrief(all,selected){
  const prev=all.filter(r=>r.date&&Number(r.date.slice(0,4))===selectedYear-1&&(!monthSet||monthSet.has(r.date.slice(5,7))));
  const yoy=prev.length?((currentYearRows.length-prev.length)/prev.length*100):null;
  const monthly=new Map();dated.forEach(r=>{const m=monthOf(r.date);monthly.set(m,(monthly.get(m)||0)+1);});
- const months=[...monthly.keys()].sort(),current=months.at(-1),prevMonth=current?addMonth(current,-1):null;
+ const months=[...monthly.keys()].sort(),current=months.filter(m=>m.startsWith(String(selectedYear))).at(-1),prevMonth=current?addMonth(current,-1):null;
  const currCount=current?monthly.get(current):0,prevCount=prevMonth?monthly.get(prevMonth):0;
  const last12=current?Array.from({length:12},(_,i)=>{const d=new Date(Number(current.slice(0,4)),Number(current.slice(5,7))-1-(11-i),1);return (monthly.get(d.toISOString().slice(0,7))||0);}):[];
  const slope=regressionSlope(last12);
