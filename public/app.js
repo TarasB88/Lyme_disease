@@ -41,7 +41,7 @@ function renderEpiBrief(all,selected){
  const last=dated.at(-1),lastMonth=last?monthOf(last.date):null;
  if(!lastMonth){$("#epi-brief-content").innerHTML='<p>Недостатньо датованих записів для автоматичного аналізу.</p>';return;}
  const selectedYear=state.year?Number(state.year):Number(lastMonth.slice(0,4)),latestYear=Number(lastMonth.slice(0,4));
- const currentYearRows=all.filter(r=>r.date&&Number(r.date.slice(0,4))===selectedYear);
+ const currentYearRows=all.filter(r=>r.date&&Number(r.date.slice(0,4))===selectedYear&&(!state.month||r.date.slice(5,7)===state.month));
  const monthSet=state.month?new Set([state.month]):selectedYear===latestYear?new Set(dated.filter(r=>r.date.startsWith(String(selectedYear))).map(r=>r.date.slice(5,7))):null;
  const prev=all.filter(r=>r.date&&Number(r.date.slice(0,4))===selectedYear-1&&(!monthSet||monthSet.has(r.date.slice(5,7))));
  const yoy=prev.length?((currentYearRows.length-prev.length)/prev.length*100):null;
@@ -100,7 +100,7 @@ function renderCases(){
  <h4 class="table-title">Зведення за громадами</h4>${table(["Громада","Кількість"],[...byCommunity].sort((a,b)=>b[1]-a[1]).map(([k,v])=>[esc(k),fmt(v)]))}
  <p class="note">Кількість записів у реєстрі не слід автоматично трактувати як кількість підтверджених випадків за міжнародним визначенням. У цій панелі відбираються записи з остаточним діагнозом «Хвороба Лайма»; персональні ідентифікатори, адреси та дати народження не передаються в браузер.</p>`;
  destroyCharts();
- const epiScope=all.filter(r=>(!state.district||r.district===state.district)&&(!state.community||r.community===state.community)&&(!state.month||r.date?.slice(5,7)===state.month)&&(!state.age||ageGroup(r.age)===state.age));renderEpiBrief(epiScope,rows);
+ const epiScope=all.filter(r=>(!state.district||r.district===state.district)&&(!state.community||r.community===state.community)&&(!state.age||ageGroup(r.age)===state.age));renderEpiBrief(epiScope,rows);
  renderCaseMap(all);
  const sorted=[...months].sort((a,b)=>a[0].localeCompare(b[0]));
  chart("cases-month","line",sorted.map(x=>x[0]),[{label:"Випадки",data:sorted.map(x=>x[1]),borderColor:"#368467",backgroundColor:"#368467"}]);
