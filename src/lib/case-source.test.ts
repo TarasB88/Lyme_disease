@@ -56,6 +56,7 @@ describe("Google Sheets date formats", () => {
     ["9/6/2026, 12:00:00 AM", "2026-06-09"],
     ["9/6/2026", "2026-06-09"],
     ["2026-06-09T00:00:00.000Z", "2026-06-09"],
+    [new Date("2026-06-09T00:00:00.000Z"), "2026-06-09"],
     ["not a date", null],
   ])("parses %s as %s", (input, expected) => {
     expect(parseCaseDate(input)).toBe(expected);
