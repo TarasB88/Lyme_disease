@@ -61,7 +61,9 @@ const MONTHS = ["січ", "лют", "бер", "кві", "тра", "чер", "л�
 const fmtMonth = (m: string) => `${MONTHS[Number(m.slice(5, 7)) - 1] ?? ""} ${m.slice(2, 4)}`;
 
 function Dashboard() {
-  const { data, dataUpdatedAt, isFetching, refetch } = useSuspenseQuery(casesQuery);
+  const [mode, setMode] = useState<CaseMode>("valid");
+  const queryClient = useQueryClient();
+  const { data, dataUpdatedAt, isFetching } = useSuspenseQuery(casesQuery(mode));
   const [fullscreen, setFullscreen] = useState(false);
   const [showForecast, setShowForecast] = useState(false);
   const { q, sort, ascending } = Route.useSearch();
@@ -85,7 +87,8 @@ function Dashboard() {
   const years = useMemo(() => uniq(data.map((r) => r.reportYear == null ? r.date?.slice(0, 4) ?? null : String(r.reportYear))), [data]);
   const dy = defaultYear(years);
   const initial: Filters = { years: dy ? [dy] : [], months: [], district: ALL, community: ALL, age: ALL };
-  const [f, setF] = useState<Filters>(initial);\n  const [classificationFilter, setClassificationFilter] = useState("all");
+  const [f, setF] = useState<Filters>(initial);
+  const [classificationFilter, setClassificationFilter] = useState("all");
   const set = (k: Exclude<keyof Filters, "years" | "months">) => (v: string) => setF((p) => ({ ...p, [k]: v, ...(k === "district" ? { community: ALL } : {}) }));
 
   const districts = useMemo(() => uniq(data.map((r) => r.district)), [data]);
@@ -158,25 +161,29 @@ function Dashboard() {
       <div className="dashboard-layout">
         <aside className="min-w-0">
           <div className="filter-panel space-y-3 rounded-lg border bg-card p-4 lg:sticky lg:top-4">
-            <h2 className="panel-title">Фільтри</h2>\n          <div className="space-y-2"><h3 className="text-xs font-medium">Режим даних</h3><div className="grid grid-cols-2 gap-1">{([["valid","Валідні"],["all","Усі записи"],["possible","Можливі"],["rejected","Відхилені"]] as [CaseMode,string][]).map(([value,label]) => <Button key={value} size="sm" variant={mode === value ? "default" : "outline"} onClick={() => { setMode(value); setF((p) => ({ ...p, years: [], months: [], district: ALL, community: ALL, age: ALL })); }}>{label}</Button>)}</div></div>
+            <h2 className="panel-title">Фільтри</h2>
+          <div className="space-y-2"><h3 className="text-xs font-medium">Режим даних</h3><div className="grid grid-cols-2 gap-1">{([["valid","Валідні"],["all","Усі записи"],["possible","Можливі"],["rejected","Відхилені"]] as [CaseMode,string][]).map(([value,label]) => <Button key={value} size="sm" variant={mode === value ? "default" : "outline"} onClick={() => { setMode(value); setF((p) => ({ ...p, years: [], months: [], district: ALL, community: ALL, age: ALL })); }}>{label}</Button>)}</div></div>
           <Chips label="Роки" all="Усі роки" items={years.map((y) => [y, y] as [string, string])} value={f.years} onChange={(v) => setF((p) => ({ ...p, years: v }))} />
           <Chips label="Місяці" all="Усі місяці" items={MONTHS.map((m, i) => [String(i + 1).padStart(2, "0"), m] as [string, string])} value={f.months} onChange={(v) => setF((p) => ({ ...p, months: v }))} cols />
           <Pick label="Район" value={f.district} onChange={set("district")} items={[[ALL, "Усі райони"], ...districts.map((d) => [d, d] as [string, string])]} />
           <Pick label="Громада" value={f.community} onChange={set("community")} items={[[ALL, "Усі громади"], ...communities.map((d) => [d, d] as [string, string])]} />
-          <Pick label="Класифікація" value={classificationFilter} onChange={setClassificationFilter} items={[["all", "Усі класифікації"], ...["Підтверджений", "Ймовірний", "Можливий", "Відхилений", "Не визначено"].map((v) => [v, v] as [string, string])]} />\n          <Pick label="Вік" value={f.age} onChange={set("age")} items={[[ALL, "Усі вікові групи"], ...AGE_GROUPS.map((a) => [a.id, a.label] as [string, string])]} />
+          <Pick label="Класифікація" value={classificationFilter} onChange={setClassificationFilter} items={[["all", "Усі класифікації"], ...["Підтверджений", "Ймовірний", "Можливий", "Відхилений", "Не визначено"].map((v) => [v, v] as [string, string])]} />
+          <Pick label="Вік" value={f.age} onChange={set("age")} items={[[ALL, "Усі вікові групи"], ...AGE_GROUPS.map((a) => [a.id, a.label] as [string, string])]} />
             <Button variant="outline" size="sm" className="w-full" onClick={() => { setF(initial); setClassificationFilter("all"); setMode("valid"); }}><RotateCcw className="size-3.5" />Скинути фільтри</Button>
             <p className="text-xs text-muted-foreground">Знайдено записів: {rows.length} з {data.length}</p>
           </div>
         </aside>
         <main className="min-w-0 space-y-4">
-        <p className="rounded-md border-l-2 border-primary bg-card px-3 py-2 text-xs leading-relaxed text-muted-foreground">За замовчуванням показано валідні випадки: статус «Закритий», остаточний діагноз «Хвороба Лайма», область реєстрації — Тернопільська або не вказана, класифікація — підтверджений чи ймовірний. Сирі записи ЕЛІССЗ можуть бути чисельно більшими. Для офіційного порівняння використовуйте вкладку «Захворюваність»: 248 випадків за 2024 рік і 362 за 2025 рік (дані звітної вкладки; не підмінюються сирим вивантаженням). Поточний режим: {mode === "valid" ? "валідні" : mode === "all" ? "усі записи" : mode === "possible" ? "можливі" : "відхилені"}.</p>\n        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+        <p className="rounded-md border-l-2 border-primary bg-card px-3 py-2 text-xs leading-relaxed text-muted-foreground">За замовчуванням показано валідні випадки: статус «Закритий», остаточний діагноз «Хвороба Лайма», область реєстрації — Тернопільська або не вказана, класифікація — підтверджений чи ймовірний. Сирі записи ЕЛІССЗ можуть бути чисельно більшими. Для офіційного порівняння використовуйте вкладку «Захворюваність»: 248 випадків за 2024 рік і 362 за 2025 рік (дані звітної вкладки; не підмінюються сирим вивантаженням). Поточний режим: {mode === "valid" ? "валідні" : mode === "all" ? "усі записи" : mode === "possible" ? "можливі" : "відхилені"}.</p>
+        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
           <Kpi label="Усього випадків" value={rows.length} tone="total" />
           <Kpi label="Медіана віку" value={med == null ? "—" : `${med}`} sub="років" tone="age" />
           <Kpi label="Діти до 18 років" value={children} sub={pct(children)} tone="children" />
         </div>
 
         {/* Epidemiological overview temporarily hidden at user request. */}
-        <section className="chart-panel"><h2 className="panel-title">Географія випадків</h2><CasePointsMap points={rows.filter((r) => r.geoMatched && r.lat != null && r.lng != null).map((r) => ({ lat: r.lat!, lng: r.lng!, label: r.settlement ?? "Населений пункт не вказано", community: r.community ?? "Громада не визначена", district: r.district ?? "Район не визначений" }))} /></section>\n        <div className="grid gap-4 xl:grid-cols-2">
+        <section className="chart-panel"><h2 className="panel-title">Географія випадків</h2><CasePointsMap points={rows.filter((r) => r.geoMatched && r.lat != null && r.lng != null).map((r) => ({ lat: r.lat!, lng: r.lng!, label: r.settlement ?? "Населений пункт не вказано", community: r.community ?? "Громада не визначена", district: r.district ?? "Район не визначений" }))} /></section>
+        <div className="grid gap-4 xl:grid-cols-2">
         <section className="chart-panel">
           <div className="flex flex-wrap items-center justify-between gap-2"><h2 className="panel-title mb-0">Динаміка випадків за місяцями</h2><div className="flex flex-wrap items-center gap-2"><Button variant={showForecast ? "default" : "outline"} size="sm" aria-pressed={showForecast} disabled={!forecast.length} onClick={() => setShowForecast((v) => !v)}>Прогноз</Button><ChartExportButton targetId="cases-monthly-chart" fileName="Динаміка-випадків-за-місяцями" /></div></div>
           <p className="mb-4 text-xs text-muted-foreground">За датою остаточного діагнозу</p>
