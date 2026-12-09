@@ -36,6 +36,11 @@ describe("final diagnosis CSV parser", () => {
     });
   });
 
+  it("finds a diagnosis date column with an extended header", () => {
+    const parse = createFinalDiagnosisCaseParser(["Остаточний діагноз", "Дата остаточного діагнозу (дата встановлення)"]);
+    expect(parse(["Хвороба Лайма", "09.06.2026 00:00:00"])?.date).toBe("2026-06-09");
+  });
+
   it("ignores rows without a final Lyme disease diagnosis", () => {
     const parse = createFinalDiagnosisCaseParser(["Остаточний діагноз"]);
     expect(parse(["Укус кліща"])).toBeNull();
@@ -47,6 +52,8 @@ describe("Google Sheets date formats", () => {
   it.each([
     ["2026-06-09", "2026-06-09"],
     ["09.06.2026", "2026-06-09"],
+    ["09.06.2026 00:00:00", "2026-06-09"],
+    ["9/6/2026, 12:00:00 AM", "2026-06-09"],
     ["9/6/2026", "2026-06-09"],
     ["2026-06-09T00:00:00.000Z", "2026-06-09"],
     ["not a date", null],
