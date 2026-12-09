@@ -63,7 +63,9 @@ const fmtMonth = (m: string) => `${MONTHS[Number(m.slice(5, 7)) - 1] ?? ""} ${m.
 function Dashboard() {
   const [mode, setMode] = useState<CaseMode>("valid");
   const queryClient = useQueryClient();
-  const { data, dataUpdatedAt, isFetching } = useSuspenseQuery(casesQuery(mode));
+  const { data: payload, dataUpdatedAt, isFetching } = useSuspenseQuery(casesQuery(mode));
+  const data = payload.records;
+  const metrics = payload.metrics;
   const [fullscreen, setFullscreen] = useState(false);
   const [showForecast, setShowForecast] = useState(false);
   const { q, sort, ascending } = Route.useSearch();
@@ -180,6 +182,13 @@ function Dashboard() {
           <Kpi label="Медіана віку" value={med == null ? "—" : `${med}`} sub="років" tone="age" />
           <Kpi label="Діти до 18 років" value={children} sub={pct(children)} tone="children" />
         </div>
+        <section className="chart-panel">
+          <h2 className="panel-title">Валідні випадки за звітними роками</h2>
+          <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-5">
+            {metrics.byYear.map((item) => <div key={item.year} className="rounded-md border bg-card p-3 text-center"><p className="text-xs text-muted-foreground">{item.year}</p><p className="text-2xl font-bold text-primary">{item.valid.toLocaleString("uk-UA")}</p><p className="text-xs text-muted-foreground">валідних із {item.total.toLocaleString("uk-UA")} записів</p></div>)}
+          </div>
+          <p className="mt-2 text-xs text-muted-foreground">Агрегати формуються на Worker до передавання даних у браузер. Геокодовано: {metrics.geoMatched}; без координат: {metrics.withoutGeo}.</p>
+        </section>
 
         {/* Epidemiological overview temporarily hidden at user request. */}
         <section className="chart-panel"><h2 className="panel-title">Географія випадків</h2><CasePointsMap points={rows.filter((r) => r.geoMatched && r.lat != null && r.lng != null).map((r) => ({ lat: r.lat!, lng: r.lng!, label: r.settlement ?? "Населений пункт не вказано", community: r.community ?? "Громада не визначена", district: r.district ?? "Район не визначений" }))} /></section>
