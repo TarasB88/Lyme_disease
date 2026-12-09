@@ -103,8 +103,8 @@ function renderCases(){
  renderCaseMap(all);
  const sorted=[...months].sort((a,b)=>a[0].localeCompare(b[0]));
  chart("cases-month","line",sorted.map(x=>x[0]),[{label:"Випадки",data:sorted.map(x=>x[1]),borderColor:"#368467",backgroundColor:"#368467"}]);
- const forecast=seasonalForecast(scopedAll);
- const actual=scopedAll.filter(r=>r.date).reduce((m,r)=>{const k=monthOf(r.date);m.set(k,(m.get(k)||0)+1);return m;},new Map());
+ const forecast=seasonalForecast(epiScope);
+ const actual=epiScope.filter(r=>r.date).reduce((m,r)=>{const k=monthOf(r.date);m.set(k,(m.get(k)||0)+1);return m;},new Map());
  const fLabels=[...new Set([...actual.keys(),...forecast.map(x=>x.month)])].sort();
  chart("cases-forecast","line",fLabels,[{label:"Фактичні випадки",data:fLabels.map(x=>actual.has(x)?actual.get(x):null),borderColor:"#368467"},{label:"Очікуване значення",data:fLabels.map(x=>forecast.find(v=>v.month===x)?.forecast??null),borderColor:"#c27b4f",borderDash:[5,4]},{label:"Верхня межа 95%",data:fLabels.map(x=>forecast.find(v=>v.month===x)?.hi??null),borderColor:"#d7b18f",borderDash:[2,3],pointRadius:0},{label:"Нижня межа 95%",data:fLabels.map(x=>forecast.find(v=>v.month===x)?.lo??null),borderColor:"#d7b18f",borderDash:[2,3],pointRadius:0}]);
  const comm=[...byCommunity].sort((a,b)=>b[1]-a[1]).slice(0,12);
