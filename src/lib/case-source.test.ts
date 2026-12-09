@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { createFinalDiagnosisCaseParser } from "./case-source";
+import { createFinalDiagnosisCaseParser, parseCaseDate } from "./case-source";
 
 describe("final diagnosis CSV parser", () => {
   it("resolves alternate headers once and returns only allowlisted case fields", () => {
@@ -39,5 +39,18 @@ describe("final diagnosis CSV parser", () => {
   it("ignores rows without a final Lyme disease diagnosis", () => {
     const parse = createFinalDiagnosisCaseParser(["Остаточний діагноз"]);
     expect(parse(["Укус кліща"])).toBeNull();
+  });
+});
+
+
+describe("Google Sheets date formats", () => {
+  it.each([
+    ["2026-06-09", "2026-06-09"],
+    ["09.06.2026", "2026-06-09"],
+    ["9/6/2026", "2026-06-09"],
+    ["2026-06-09T00:00:00.000Z", "2026-06-09"],
+    ["not a date", null],
+  ])("parses %s as %s", (input, expected) => {
+    expect(parseCaseDate(input)).toBe(expected);
   });
 });
