@@ -94,7 +94,8 @@ function renderCases(){
  <h4 class="table-title">Зведення за громадами</h4>${table(["Громада","Кількість"],[...byCommunity].sort((a,b)=>b[1]-a[1]).map(([k,v])=>[esc(k),fmt(v)]))}
  <p class="note">Кількість записів у реєстрі не слід автоматично трактувати як кількість підтверджених випадків за міжнародним визначенням. У цій панелі відбираються записи з остаточним діагнозом «Хвороба Лайма»; персональні ідентифікатори, адреси та дати народження не передаються в браузер.</p>`;
  destroyCharts();
- const scopedAll=all.filter(r=>!state.community||r.community===state.community);renderEpiBrief(scopedAll,rows);\n renderCaseMap(all);
+ const scopedAll=all.filter(r=>!state.community||r.community===state.community);renderEpiBrief(scopedAll,rows);
+ renderCaseMap(all);
  const sorted=[...months].sort((a,b)=>a[0].localeCompare(b[0]));
  chart("cases-month","line",sorted.map(x=>x[0]),[{label:"Випадки",data:sorted.map(x=>x[1]),borderColor:"#368467",backgroundColor:"#368467"}]);
  const forecast=seasonalForecast(scopedAll);
@@ -263,7 +264,10 @@ async function load(){
  if(errors.length)$("#data-content").insertAdjacentHTML("afterbegin",`<p class="note">Не вдалося завантажити джерела: ${errors.join(", ")}. Перевірте доступність Google Таблиць або повторіть оновлення.</p>`);
 }
 document.querySelectorAll(".tab").forEach(b=>b.addEventListener("click",()=>{state.tab=b.dataset.tab;document.querySelectorAll(".tab").forEach(x=>x.classList.toggle("active",x===b));$("#year-filter").value="";state.year="";$("#district-filter").value="";$("#community-filter").value="";$("#month-filter").value="";$("#age-filter").value="";state.district="";state.community="";state.month="";state.age="";render();}));
-$("#year-filter").addEventListener("change",e=>{state.year=e.target.value;render();});\n$("#district-filter").addEventListener("change",e=>{state.district=e.target.value;state.community="";$("#community-filter").value="";render();});\n$("#month-filter").addEventListener("change",e=>{state.month=e.target.value;render();});\n$("#age-filter").addEventListener("change",e=>{state.age=e.target.value;render();});
+$("#year-filter").addEventListener("change",e=>{state.year=e.target.value;render();});
+$("#district-filter").addEventListener("change",e=>{state.district=e.target.value;state.community="";$("#community-filter").value="";render();});
+$("#month-filter").addEventListener("change",e=>{state.month=e.target.value;render();});
+$("#age-filter").addEventListener("change",e=>{state.age=e.target.value;render();});
 $("#community-filter").addEventListener("change",e=>{state.community=e.target.value;render();});
 $("#reset-filters").addEventListener("click",()=>{$("#year-filter").value="";$("#district-filter").value="";$("#community-filter").value="";$("#month-filter").value="";$("#age-filter").value="";state.year="";state.district="";state.community="";state.month="";state.age="";render();});
 $("#refresh").addEventListener("click",load);$("#export").addEventListener("click",exportData);
