@@ -6,15 +6,6 @@ export type CaseRecord = {
   community: string | null;
   labResult: string | null;
   residenceType?: "urban" | "rural" | null;
-  reportYear?: number | null;
-  classificationGroup?: "Відхилений" | "Підтверджений" | "Ймовірний" | "Можливий" | "Не визначено";
-  isValidCase?: boolean;
-  registrationRegion?: string;
-  status?: string;
-  settlement?: string | null;
-  lat?: number | null;
-  lng?: number | null;
-  geoMatched?: boolean;
 };
 
 export const AGE_GROUPS = [
@@ -54,7 +45,7 @@ export function residenceCounts(rows: CaseRecord[]) {
 export function applyFilters(rows: CaseRecord[], f: Filters): CaseRecord[] {
   const g = AGE_GROUPS.find((a) => a.id === f.age);
   return rows.filter((r) => {
-    if (f.years.length && !f.years.includes(String(r.reportYear ?? r.date?.slice(0, 4) ?? ""))) return false;
+    if (f.years.length && (!r.date || !f.years.includes(r.date.slice(0, 4)))) return false;
     if (f.months.length && (!r.date || !f.months.includes(r.date.slice(5, 7)))) return false;
     if (f.district !== ALL && r.district !== f.district) return false;
     if (f.community !== ALL && r.community !== f.community) return false;
