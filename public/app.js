@@ -1,5 +1,5 @@
 const $=s=>document.querySelector(s);
-const state={tab:"cases",data:{},year:"",community:"",charts:[],map:null,markers:null};
+const state={tab:"cases",data:{},year:"",district:"",community:"",month:"",age:"",charts:[],map:null,markers:null,geo:null,caseMapMode:"district"};
 const tabs={cases:"Епідеміологічний огляд",incidence:"Захворюваність",indicators:"Індикаторні показники",activity:"Активність кліщів і біотопи",bites:"Присмоктування кліщів"};
 const fmt=n=>n==null||!Number.isFinite(Number(n))?"—":Number(n).toLocaleString("uk-UA",{maximumFractionDigits:2});
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -10,7 +10,26 @@ function destroyCharts(){state.charts.forEach(c=>c.destroy());state.charts=[];}
 function kpi(label,value,note=""){return `<div class="kpi"><span>${label}</span><strong>${fmt(value)}</strong><small>${note}</small></div>`;}
 function card(title,id,subtitle=""){return `<article class="chart-card"><h4 class="chart-title">${title}</h4>${subtitle?`<p class="chart-subtitle">${subtitle}</p>`:""}<div class="chart-wrap"><canvas id="${id}"></canvas></div></article>`;}
 function table(headers,rows){if(!rows.length)return '<div class="empty-note">Немає даних для відображення.</div>';return `<div class="table-wrap"><table class="summary-table"><thead><tr>${headers.map(h=>`<th>${h}</th>`).join("")}</tr></thead><tbody>${rows.map(r=>`<tr>${r.map(v=>`<td>${v??"—"}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`;}
-function currentCases(){return (state.data.cases||[]).filter(r=>(!state.year||yearOf(r.date)===state.year)&&(!state.community||r.community===state.community));}
+function currentCases(){return (state.data.cases||[]).filter(r=>(!state.year||yearOf(r.date)===state.year)&&(!state.district||r.district===state.district)&&(!state.community||r.community===state.community)&&(!state.month||r.date?.slice(5,7)===state.month)&&(!state.age||ageGroup(r.age)===state.age));}\nfunction ageGroup(age){if(age==null||!Number.isFinite(Number(age)))return "";const n=Number(age);return n<18?"0-17":n<40?"18-39":n<60?"40-59":"60+";}
+async function renderCaseMap(all){
+ const host=$("#case-map-svg");if(!host)return;
+ if(!state.geo){try{const res=await fetch("/ternopil-reference.geojson");if(!res.ok)throw new Error();state.geo=await res.json();}catch{host.innerHTML='<div class="empty-note">Не вдалося завантажити геометрію районів і громад.</div>';return;}}
+ if(!$("#case-map-svg"))return;
+ const mode=state.caseMapMode,features=(state.geo.features||[]).filter(f=>f.properties?.kind===mode);
+ const mapRows=all.filter(r=>(!state.year||yearOf(r.date)===state.year)&&(!state.month||r.date?.slice(5,7)===state.month)&&(!state.age||ageGroup(r.age)===state.age));
+ const counts=new Map(),keyFor=v=>communityKey(v);
+ mapRows.forEach(r=>{const name=mode==="district"?r.district:r.community;if(name){const k=keyFor(name);counts.set(k,(counts.get(k)||0)+1);}});
+ const max=Math.max(1,...counts.values()),W=760,H=520,coords=features.flatMap(f=>{const c=f.geometry?.coordinates||[];return (f.geometry?.type==="Polygon"?c:[].concat(...c)).flatMap(r=>Array.isArray(r)?r:[]);});
+ if(!coords.length){host.innerHTML='<div class="empty-note">Геометрія для карти відсутня.</div>';return;}
+ const xs=coords.map(p=>p[0]),ys=coords.map(p=>p[1]),x0=Math.min(...xs),x1=Math.max(...xs),y0=Math.min(...ys),y1=Math.max(...ys),k=Math.cos((y0+y1)/2*Math.PI/180),scale=Math.min((W-28)/((x1-x0)*k),(H-28)/(y1-y0)),ox=(W-(x1-x0)*k*scale)/2,oy=(H-(y1-y0)*scale)/2,px=x=>ox+(x-x0)*k*scale,py=y=>oy+(y1-y)*scale;
+ const color=n=>n<=0?"#eef2ef":densityColors[Math.min(5,Math.max(1,Math.ceil(Math.sqrt(n/max)*5)))];
+ const shapes=features.map(f=>{const polys=f.geometry?.type==="Polygon"?[f.geometry.coordinates]:f.geometry?.coordinates||[],d=polys.map(poly=>poly.map(r=>r.map((p,i)=>(i?"L":"M")+px(p[0]).toFixed(1)+","+py(p[1]).toFixed(1)).join("")+"Z").join(" ")).join(" "),ring=polys[0]?.[0]||[],cx=ring.reduce((n,p)=>n+p[0],0)/(ring.length||1),cy=ring.reduce((n,p)=>n+p[1],0)/(ring.length||1),name=f.properties?.name||f.properties?.key||"Територія",key=keyFor(f.properties?.key||name),n=counts.get(key)||0;return{name,key,n,d,cx:px(cx),cy:py(cy)};});
+ const selected=mode==="district"?state.district:state.community;
+ host.innerHTML=`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Карта ${mode==="district"?"районів":"громад"} Тернопільської області">${shapes.map(s=>`<g class="case-map-shape" data-key="${esc(s.key)}" data-name="${esc(s.name)}"><path d="${s.d}" fill="${color(s.n)}" stroke="${selected&&keyFor(selected)===s.key?"#1c3b31":"#87978e"}" stroke-width="${selected&&keyFor(selected)===s.key?3:1.1}"><title>${esc(s.name)}: ${fmt(s.n)} випадків</title></path>${mode==="district"?`<text x="${s.cx}" y="${s.cy-6}" text-anchor="middle">${esc(s.name.replace(/ район$/,""))}</text><text x="${s.cx}" y="${s.cy+12}" text-anchor="middle" class="case-map-count">${fmt(s.n)}</text>`:s.n>0?`<text x="${s.cx}" y="${s.cy}" text-anchor="middle" class="case-map-count">${fmt(s.n)}</text>`:""}</g>`).join("")}</svg>`;
+ host.querySelectorAll(".case-map-shape").forEach(el=>el.addEventListener("click",()=>{const key=el.dataset.key;const hit=features.find(f=>keyFor(f.properties?.key||f.properties?.name||"")===key);if(!hit)return;const name=hit.properties?.name||hit.properties?.key||"";if(mode==="district"){const district=(state.data.cases||[]).find(r=>keyFor(r.district||"")===key)?.district||name;state.district=state.district===district?"":district;state.community="";$("#district-filter").value=state.district;$("#community-filter").value="";}else{const community=(state.data.cases||[]).find(r=>keyFor(r.community||"")===key)?.community||name;state.community=state.community===community?"":community;if(state.community){state.district=(state.data.cases||[]).find(r=>r.community===state.community)?.district||"";}$("#community-filter").value=state.community;$("#district-filter").value=state.district;}render();}));
+ $("#case-map-districts").classList.toggle("active",mode==="district");$("#case-map-communities").classList.toggle("active",mode==="community");
+ $("#case-map-districts").onclick=()=>{state.caseMapMode="district";renderCaseMap(all);};$("#case-map-communities").onclick=()=>{state.caseMapMode="community";renderCaseMap(all);};
+}
 function renderEpiBrief(all,selected){
  const dated=all.filter(r=>r.date).sort((a,b)=>a.date.localeCompare(b.date));
  const last=dated.at(-1),lastMonth=last?monthOf(last.date):null;
@@ -70,12 +89,12 @@ function renderCases(){
  const lab=rows.filter(r=>r.labResult).length;
  $("#data-content").innerHTML=`<div class="page-head"><div><h3>${tabs.cases}</h3><p>Випадки з остаточним діагнозом «Хвороба Лайма». Відображаються лише знеособлені поля, придатні для агрегованого епідеміологічного аналізу.</p></div><span class="pill">Агреговані дані</span></div>
  <div class="kpi-grid">${kpi("Записів у вибірці",rows.length)}${kpi("Із визначеною датою",dated.length)}${kpi("Територіальних громад",communities.length)}${kpi("Із лабораторним результатом",lab)}</div>
- <section class="chart-card epi-brief"><h4 class="chart-title">Автоматичний епідеміологічний аналіз</h4><div id="epi-brief-content" class="brief-content"></div></section>
+ <section class="chart-card epi-brief"><h4 class="chart-title">Автоматичний епідеміологічний аналіз</h4><div id="epi-brief-content" class="brief-content"></div></section><section class="chart-card case-map-card"><div class="case-map-heading"><h4 class="chart-title">Карта районів і територіальних громад</h4><div><button class="map-action active" id="case-map-districts" type="button">Райони</button><button class="map-action" id="case-map-communities" type="button">Громади</button></div></div><div id="case-map-svg" class="case-map-svg"></div><p class="map-legend">Натисніть на район або громаду, щоб застосувати фільтр. Колір відображає кількість випадків у межах активних фільтрів періоду, місяця та віку.</p></section>
  <div class="charts-grid">${card("Динаміка за місяцями","cases-month")}${card("Сезонний прогноз на 6 місяців","cases-forecast")}${card("Розподіл за громадами","cases-community")}${card("Вікова структура","cases-age")}${card("Лабораторний результат","cases-lab")}</div>
  <h4 class="table-title">Зведення за громадами</h4>${table(["Громада","Кількість"],[...byCommunity].sort((a,b)=>b[1]-a[1]).map(([k,v])=>[esc(k),fmt(v)]))}
  <p class="note">Кількість записів у реєстрі не слід автоматично трактувати як кількість підтверджених випадків за міжнародним визначенням. У цій панелі відбираються записи з остаточним діагнозом «Хвороба Лайма»; персональні ідентифікатори, адреси та дати народження не передаються в браузер.</p>`;
  destroyCharts();
- const scopedAll=all.filter(r=>!state.community||r.community===state.community);renderEpiBrief(scopedAll,rows);
+ const scopedAll=all.filter(r=>!state.community||r.community===state.community);renderEpiBrief(scopedAll,rows);\n renderCaseMap(all);
  const sorted=[...months].sort((a,b)=>a[0].localeCompare(b[0]));
  chart("cases-month","line",sorted.map(x=>x[0]),[{label:"Випадки",data:sorted.map(x=>x[1]),borderColor:"#368467",backgroundColor:"#368467"}]);
  const forecast=seasonalForecast(scopedAll);
@@ -205,16 +224,21 @@ function renderBites(){
  const annualMean=annualTotals.length?annualTotals.reduce((a,b)=>a+b,0)/annualTotals.length/12:null;
  chart("bites-profile","line",monthLabels,[{label:state.year||"Вибраний рік",data:selectedMonthly,borderColor:"#c27b4f"},{label:"Середнє для календарного місяця",data:means,borderColor:"#368467"},{label:"Середньомісячний рівень за рік",data:Array(12).fill(annualMean),borderColor:"#477b9b",borderDash:[5,4],pointRadius:0}]);
 }
-function render(){state.charts.forEach(c=>c.destroy());state.charts=[];$("#community-filter-wrap").hidden=state.tab!=="cases";if(state.tab==="cases")renderCases();if(state.tab==="incidence")renderIncidence();if(state.tab==="indicators")renderIndicators();if(state.tab==="activity")renderActivity();if(state.tab==="bites")renderBites();}
+function render(){state.charts.forEach(c=>c.destroy());state.charts=[];for(const id of ["district-filter-wrap","community-filter-wrap","month-filter-wrap","age-filter-wrap"])$("#"+id).hidden=state.tab!=="cases";if(state.tab==="cases")renderCases();if(state.tab==="incidence")renderIncidence();if(state.tab==="indicators")renderIndicators();if(state.tab==="activity")renderActivity();if(state.tab==="bites")renderBites();}
 function setFilters(){
- const years=new Set(),communities=new Set();
- (state.data.cases||[]).forEach(r=>{if(r.date)years.add(yearOf(r.date));if(r.community)communities.add(r.community);});
+ const years=new Set(),districts=new Set(),communities=new Set(),months=new Set();
+ (state.data.cases||[]).forEach(r=>{if(r.date){years.add(yearOf(r.date));months.add(r.date.slice(5,7));}if(r.district)districts.add(r.district);if(r.community)communities.add(r.community);});
  [...(state.data.incidence||[]),...(state.data.indicators||[])].forEach(r=>years.add(String(r.year)));
  (state.data.ticks?.bites||[]).forEach(r=>years.add(String(r.year)));(state.data.ticks?.activity||[]).forEach(r=>years.add(String(r.year)));
  const ys=[...years].filter(Boolean).sort();
  $("#year-filter").innerHTML='<option value="">Усі роки</option>'+ys.map(y=>`<option value="${esc(y)}">${esc(y)}</option>`).join("");
- $("#community-filter").innerHTML='<option value="">Усі громади</option>'+[...communities].sort((a,b)=>a.localeCompare(b,"uk")).map(c=>`<option value="${esc(c)}">${esc(c)}</option>`).join("");
+ $("#district-filter").innerHTML='<option value="">Усі райони</option>'+[...districts].sort((a,b)=>a.localeCompare(b,"uk")).map(v=>`<option value="${esc(v)}">${esc(v)}</option>`).join("");
+ $("#community-filter").innerHTML='<option value="">Усі громади</option>'+[...communities].sort((a,b)=>a.localeCompare(b,"uk")).map(v=>`<option value="${esc(v)}">${esc(v)}</option>`).join("");
+ const monthNames=["Січень","Лютий","Березень","Квітень","Травень","Червень","Липень","Серпень","Вересень","Жовтень","Листопад","Грудень"];
+ $("#month-filter").innerHTML='<option value="">Усі місяці</option>'+[...months].sort().map(m=>`<option value="${m}">${monthNames[Number(m)-1]}</option>`).join("");
+ $("#age-filter").innerHTML='<option value="">Усі вікові групи</option><option value="0-17">0–17 років</option><option value="18-39">18–39 років</option><option value="40-59">40–59 років</option><option value="60+">60+ років</option>';
 }
+
 function exportData(){
  let rows=[],name=state.tab;
  if(name==="cases")rows=currentCases().map(r=>[r.date,r.age,r.district,r.community,r.labResult,r.residenceType]);
@@ -238,10 +262,10 @@ async function load(){
  render();
  if(errors.length)$("#data-content").insertAdjacentHTML("afterbegin",`<p class="note">Не вдалося завантажити джерела: ${errors.join(", ")}. Перевірте доступність Google Таблиць або повторіть оновлення.</p>`);
 }
-document.querySelectorAll(".tab").forEach(b=>b.addEventListener("click",()=>{state.tab=b.dataset.tab;document.querySelectorAll(".tab").forEach(x=>x.classList.toggle("active",x===b));$("#year-filter").value="";state.year="";$("#community-filter").value="";state.community="";render();}));
-$("#year-filter").addEventListener("change",e=>{state.year=e.target.value;render();});
+document.querySelectorAll(".tab").forEach(b=>b.addEventListener("click",()=>{state.tab=b.dataset.tab;document.querySelectorAll(".tab").forEach(x=>x.classList.toggle("active",x===b));$("#year-filter").value="";state.year="";$("#district-filter").value="";$("#community-filter").value="";$("#month-filter").value="";$("#age-filter").value="";state.district="";state.community="";state.month="";state.age="";render();}));
+$("#year-filter").addEventListener("change",e=>{state.year=e.target.value;render();});\n$("#district-filter").addEventListener("change",e=>{state.district=e.target.value;state.community="";$("#community-filter").value="";render();});\n$("#month-filter").addEventListener("change",e=>{state.month=e.target.value;render();});\n$("#age-filter").addEventListener("change",e=>{state.age=e.target.value;render();});
 $("#community-filter").addEventListener("change",e=>{state.community=e.target.value;render();});
-$("#reset-filters").addEventListener("click",()=>{$("#year-filter").value="";$("#community-filter").value="";state.year="";state.community="";render();});
+$("#reset-filters").addEventListener("click",()=>{$("#year-filter").value="";$("#district-filter").value="";$("#community-filter").value="";$("#month-filter").value="";$("#age-filter").value="";state.year="";state.district="";state.community="";state.month="";state.age="";render();});
 $("#refresh").addEventListener("click",load);$("#export").addEventListener("click",exportData);
 $("#fullscreen").addEventListener("click",async()=>{try{if(document.fullscreenElement)await document.exitFullscreen();else await document.documentElement.requestFullscreen();}catch{}});
 load();
