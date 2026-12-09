@@ -1,5 +1,5 @@
 const $=s=>document.querySelector(s);
-const state={tab:"cases",data:{},year:"",district:"",community:"",month:"",age:"",charts:[],map:null,markers:null,geo:null,caseMapMode:"district",indicatorMode:"absolute"};
+const state={tab:"cases",data:{},year:"",district:"",community:"",month:"",age:"",charts:[],map:null,markers:null,geo:null,caseMapMode:"district",indicatorMode:"absolute",indicatorMetricSelections:{}};
 const tabs={cases:"Епідеміологічний огляд",incidence:"Захворюваність",indicators:"Індикаторні показники",activity:"Активність кліщів і біотопи",bites:"Присмоктування кліщів"};
 const fmt=n=>n==null||!Number.isFinite(Number(n))?"—":Number(n).toLocaleString("uk-UA",{maximumFractionDigits:2});
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -141,6 +141,7 @@ function indicatorBasis(data,group,year){
  return match?{...match,validated:true,remainder:match.denominator-sum}:missing;
 }
 function renderIndicators(){
+ destroyCharts();
  const all=state.data.indicators||[],rows=all.filter(r=>!state.year||String(r.year)===state.year),groups=[...new Set(rows.map(r=>r.group))],years=[...new Set(all.map(r=>r.year))].sort((a,b)=>a-b);
  const modes=[["absolute","Абсолютні значення"],["structure","Структура"],["trend","Динаміка"],["combined","Кількість і частка / рівень"]];
  $("#data-content").innerHTML=`<div class="page-head"><div><h3>${tabs.indicators}</h3><p>Річні індикаторні показники. Структурні частки показуються лише після перевірки узгодженості з річним знаменником.</p></div><span class="pill">${groups.length} груп показників</span></div>
@@ -151,9 +152,8 @@ function renderIndicators(){
  <p class="note">Відсотки наведено без перерахунку з таблиці. Кожна група може мати власний знаменник; частки різних груп не порівнюються між собою. Показник на 100 тис. населення не є відсотком. У режимі «Структура» непідтверджені знаменники не використовуються для побудови кругової діаграми.</p>`;
  destroyCharts();
  $("#data-content").querySelectorAll("[data-indicator-mode]").forEach(btn=>btn.addEventListener("click",()=>{state.indicatorMode=btn.dataset.indicatorMode;renderIndicators();}));
- const metricSelections=new Map();
  groups.forEach((g,i)=>{const groupRows=rows.filter(r=>r.group===g),names=[...new Set(groupRows.map(r=>r.name))],ys=[...new Set(groupRows.map(r=>r.year))].sort((a,b)=>a-b),selectedYear=state.year?Number(state.year):(ys.at(-1)||0),basis=indicatorBasis(all,g,selectedYear),mode=state.indicatorMode,colors=["#368467","#477b9b","#c27b4f","#8d78a8","#a4a34c","#9b6b54","#5e91a8","#b17c9c"];
-  const selectedMetric=names.includes(metricSelections.get(g))?metricSelections.get(g):names[0];
+  const selectedMetric=names.includes(state.indicatorMetricSelections[g])?state.indicatorMetricSelections[g]:names[0];
   const note=$("#indicator-note-"+i);
   if(mode==="structure"){
    if(names.length>1&&basis.validated){const structure=groupRows.filter(r=>r.year===selectedYear);if(basis.remainder>0)structure.push({name:"Не деталізовано в джерелі",count:basis.remainder,reportedValue:null});const canvas=$("#indicator-"+i);state.charts.push(new Chart(canvas,{type:"doughnut",data:{labels:structure.map(r=>r.name),datasets:[{data:structure.map(r=>r.count),backgroundColor:structure.map((r,j)=>colors[j%colors.length]),borderWidth:1}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{position:"bottom",labels:{font:{size:9},boxWidth:9}},tooltip:{callbacks:{label:ctx=>{const r=structure[ctx.dataIndex];return r.name+": "+fmt(r.count)+(r.reportedValue==null?"":" · "+fmt(r.reportedValue)+"%");}}}}}}));note.textContent=`${selectedYear} · ${basis.label} · N = ${fmt(basis.denominator)}`;}
@@ -169,7 +169,7 @@ function renderIndicators(){
    note.textContent=mode==="trend"?"Кількість за роками; пропуски не трактуються як нуль.":"Абсолютні значення з річного джерела.";
   }
  });
- $("#data-content").querySelectorAll(".indicator-metric").forEach(el=>el.addEventListener("change",e=>{const group=groups[Number(e.target.dataset.indicatorGroup)];metricSelections.set(group,e.target.value);renderIndicators();}));
+ $("#data-content").querySelectorAll(".indicator-metric").forEach(el=>el.addEventListener("change",e=>{const group=groups[Number(e.target.dataset.indicatorGroup)];state.indicatorMetricSelections[group]=e.target.value;renderIndicators();}));
 }
 
 function renderActivity(){
