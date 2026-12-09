@@ -1,6 +1,6 @@
 {
-  "name": "lyme-disease-dashboard",
-  "version": "0.1.0",
+  "name": "ternopil-tick-watch",
+  "version": "1.0.0",
   "private": true,
   "type": "module",
   "scripts": {
@@ -10,5 +10,8 @@
   },
   "devDependencies": {
     "wrangler": "^4.0.0"
+  },
+  "dependencies": {
+    "xlsx": "^0.18.5"
   }
 }
