@@ -124,8 +124,8 @@ export function transformCaseRows(rows: unknown[][], geo: Map<string, GeoPoint>)
     out.push({
       date: parseDate(finalDate)?.toISOString().slice(0, 10) ?? (parseDate(diagnosisDate)?.toISOString().slice(0, 10) ?? parseDate(registrationDate)?.toISOString().slice(0, 10) ?? null),
       reportYear, diagnosis: finalDiagnosis, age: age != null && Number.isFinite(age) && age >= 0 ? age : null,
-      district: matched?.district ?? clean(getByHeader(row, ["Новий район", "Район", "Назва району"])) || null,
-      community: matched?.community ?? communityRaw || null,
+      district: matched?.district ?? (clean(getByHeader(row, ["Новий район", "Район", "Назва району"])) || null),
+      community: matched?.community ?? (communityRaw || null),
       labResult: clean(getByHeader(row, ["Лабораторне дослідження 1. Результат тесту"])) || null,
       residenceType: null,
       classificationGroup, isValidCase, registrationRegion, status, settlement: settlement || null,
