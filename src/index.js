@@ -120,12 +120,36 @@ function parseBiotopes(grid) {
     if(a!=null&&(a < 44||a > 55 || b < 20||b > 35)){a=null;b=null;}
     return [{id:String(i+1),name:(name>=0?vals[name]:"")||vals.find(Boolean)||"Біотоп",habitat:hab>=0?vals[hab]||null:null,locality:(loc>=0?vals[loc]:"")||null,settlement:sett>=0?vals[sett]||null:null,community:comm>=0?vals[comm]||null:null,date:date>=0?vals[date]||null:null,latitude:a,longitude:b}];});
 }
-const payloadCache = new Map();\nasync function getPayload(name) {\n  const cached = payloadCache.get(name);\n  if (cached && Date.now() - cached.time < 60000) return cached.data;\n  let data;
-  if(name==="cases"||name==="indicators"){const d=await casesAndIndicators();return name==="cases"?d.cases:d.indicators;}
-  if(name==="incidence")return parseIncidence(await csvGrid(GIDS.incidence));
-  if(name==="ticks"){const [b,a]=await Promise.all([csvGrid(GIDS.bites),csvGrid(GIDS.activity)]);return parseTicks(b,a);}
-  if(name==="biotopes")return parseBiotopes(await csvGrid(GIDS.biotopes));
-  throw new Error("UNKNOWN_DATASET");
+const payloadCache = new Map();
+const pendingPayloads = new Map();
+async function getPayload(name) {
+  const cached = payloadCache.get(name);
+  if (cached && Date.now() - cached.time < 60000) return cached.data;
+  if (pendingPayloads.has(name)) return pendingPayloads.get(name);
+  const pending = (async () => {
+    let data;
+    if (name === "cases" || name === "indicators") {
+      const combined = await casesAndIndicators();
+      data = name === "cases" ? combined.cases : combined.indicators;
+    } else if (name === "incidence") {
+      data = parseIncidence(await csvGrid(GIDS.incidence));
+    } else if (name === "ticks") {
+      const [bites, activity] = await Promise.all([csvGrid(GIDS.bites), csvGrid(GIDS.activity)]);
+      data = parseTicks(bites, activity);
+    } else if (name === "biotopes") {
+      data = parseBiotopes(await csvGrid(GIDS.biotopes));
+    } else {
+      throw new Error("UNKNOWN_DATASET");
+    }
+    payloadCache.set(name, { time: Date.now(), data });
+    return data;
+  })();
+  pendingPayloads.set(name, pending);
+  try {
+    return await pending;
+  } finally {
+    pendingPayloads.delete(name);
+  }
 }
 export default { async fetch(request, env) {
   const url=new URL(request.url);
